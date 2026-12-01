@@ -11,9 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Elite SACCO">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/vendor/fonts.css">
 <style>
 :root{
   --blue:#1B3C91;--blue-deep:#0F2566;--blue-ink:#0A1A4A;--blue-soft:#E9EEFB;--blue-mid:#6C85CC;
@@ -117,12 +115,12 @@ input:focus{outline:none;background:var(--white);border-color:var(--blue);box-sh
 .alt a:hover{border-bottom-color:var(--blue)}
 .alt a:focus-visible{outline:3px solid #A9BBF0;outline-offset:3px;border-radius:4px}
 /* picture-in-picture registration window */
-dialog#regmodal{
+dialog#chgmodal{
   border:0;padding:0;background:transparent;color:var(--blue-ink);
   width:min(640px,calc(100% - 1.5rem));max-height:calc(100dvh - 1.5rem);margin:auto;overflow:visible;
 }
-dialog#regmodal::backdrop{background:rgba(10,26,74,.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
-dialog#regmodal[open]{animation:rise .35s cubic-bezier(.2,.8,.2,1) both}
+dialog#chgmodal::backdrop{background:rgba(10,26,74,.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+dialog#chgmodal[open]{animation:rise .35s cubic-bezier(.2,.8,.2,1) both}
 .modal-card{
   position:relative;background:var(--white);border-radius:28px;border-top:6px solid var(--blue);
   padding:2rem 2rem 1.8rem;max-height:calc(100dvh - 1.5rem);overflow-y:auto;
@@ -223,7 +221,7 @@ body.blank #wm{display:flex}#wm img{width:min(62vw,600px);opacity:.09}#side .top
       <label for="pw">Password</label>
       <input id="pw" name="pw" type="password" autocomplete="current-password" required>
       <button class="btn" type="submit">Login</button>
-      <p class="alt">Don't have an account? <a href="#" id="openReg">Create Account</a></p>
+      <p class="alt">Accounts are created by the System Admin.</p>
       <p class="alt" style="margin-top:.5rem;font-size:.82rem">Forgot your password or login handle? Contact the System Admin to reset it.</p>
     </form>
   </section>
@@ -256,30 +254,22 @@ body.blank #wm{display:flex}#wm img{width:min(62vw,600px);opacity:.09}#side .top
   </section>
 </main>
 
-<dialog id="regmodal" aria-labelledby="regtitle">
+<dialog id="chgmodal" aria-labelledby="chgtitle">
   <div class="modal-card">
-    <button type="button" class="modal-close" id="closeReg" aria-label="Close registration">&times;</button>
-    <h2 id="regtitle">Create Account</h2>
-    <form id="regform" onsubmit="return false" novalidate>
+    <h2 id="chgtitle">Set your new sign-in details</h2>
+    <p class="note" style="margin-bottom:1rem">For security you must replace the temporary password before you continue.</p>
+    <form id="chgform" novalidate>
       <div class="grid">
-        <div><label for="fn">First Name<span class="req" aria-hidden="true">*</span></label><input id="fn" name="first_name" type="text" autocomplete="given-name" required></div>
-        <div><label for="ln">Last Name<span class="req" aria-hidden="true">*</span></label><input id="ln" name="last_name" type="text" autocomplete="family-name" required></div>
-        <div class="full"><label for="addr">Address<span class="req" aria-hidden="true">*</span></label><input id="addr" name="address" type="text" autocomplete="street-address" required></div>
-        <div><label for="ph">Phone<span class="req" aria-hidden="true">*</span></label><input id="ph" name="phone" type="tel" autocomplete="tel" required></div>
-        <div><label for="em">Email</label><input id="em" name="email" type="email" autocomplete="email"></div>
-        <div><label for="pw1">Password<span class="req" aria-hidden="true">*</span></label><input id="pw1" name="password" type="password" autocomplete="new-password" minlength="6" required></div>
-        <div><label for="pw2">Confirm Password<span class="req" aria-hidden="true">*</span></label><input id="pw2" name="confirm_password" type="password" autocomplete="new-password" required></div>
-        <div class="full"><label for="nin">NIN<span class="req" aria-hidden="true">*</span></label><input id="nin" name="nin" type="text" autocomplete="off" style="text-transform:uppercase" required></div>
+        <div class="full"><label for="chgcur">Current (temporary) password</label><input id="chgcur" name="cur" type="password" autocomplete="current-password" required></div>
+        <div class="full" id="chgHandleRow" hidden><label for="chgh">Login handle (change it if you wish)</label><div style="display:flex;align-items:center;gap:.4rem"><input id="chgh" name="h" type="text" autocomplete="username" autocapitalize="off" style="min-width:90px"><b style="white-space:nowrap;color:var(--blue)">@elitesacco.co.ug</b></div></div>
+        <div><label for="chgn1">New password</label><input id="chgn1" name="np1" type="password" autocomplete="new-password" required></div>
+        <div><label for="chgn2">Confirm new password</label><input id="chgn2" name="np2" type="password" autocomplete="new-password" required></div>
       </div>
-      <div id="pwmsg" role="alert"></div>
-      <div class="terms">
-        <input id="terms" name="terms" type="checkbox" required>
-        <label for="terms">I declare that I have read and understood the Terms and Conditions of signing up with Elite SACCO Mbarara.<span class="req" aria-hidden="true">*</span></label>
-      </div>
-      <button class="btn" type="submit">Create Account</button>
-      <p class="note"><span class="req">*</span> Compulsory fields</p>
+      <div id="chgmsg" role="alert" style="color:#D62828;font-weight:700;margin:.6rem 0"></div>
+      <button class="btn" type="submit" id="chgok">Save and continue</button>
+      <p class="note">At least 10 characters, mixing letters with numbers or symbols. Do not reuse the temporary password or share it.</p>
+      <p class="alt"><a href="#" id="chgout">Sign out instead</a></p>
     </form>
-  
   </div>
 </dialog>
 
@@ -313,48 +303,64 @@ tabs.forEach(t=>t.addEventListener('click',()=>{
   document.querySelectorAll('main section').forEach(s=>s.hidden=s.id!==t.dataset.tab);
 }));
 
-const dlg=document.getElementById('regmodal');
-document.getElementById('openReg').addEventListener('click',e=>{e.preventDefault();dlg.showModal();});
-document.getElementById('closeReg').addEventListener('click',()=>dlg.close());
-dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close();});
-const rf=document.getElementById('regform');
-rf.addEventListener('submit',e=>{
-  e.preventDefault();
-  const m=document.getElementById('pwmsg');m.textContent='';
-  if(!rf.checkValidity()){rf.reportValidity();return;}
-  if(rf.pw1.value!==rf.pw2.value){m.textContent='Passwords do not match.';rf.pw2.focus();return;}
-  alert('Account details captured. Connect this form to your backend to complete registration.');dlg.close();
-});
 </script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="/vendor/xlsx.full.min.js"></script>
+<script src="/vendor/jspdf.umd.min.js"></script>
+<script src="/vendor/jspdf.plugin.autotable.min.js"></script>
+<script src="/vendor/pdf.min.js"></script>
 <script>
 (async()=>{
 const $=s=>document.querySelector(s),V=$('#view'),fmt=n=>'UGX '+Math.round(n||0).toLocaleString(),iso=d=>new Date(d).toISOString().slice(0,10);
 const PERMS=['Approve loans','Acknowledge savings/deposits','Acknowledge loan repayments','Set interest rates','Create/remove system users','Create/remove member accounts','Weekly reports','Monthly reports','Annual reports'];
 const ROLES=['Admin','Treasurer','Credit Supervisor','Credit Officer'];
 const dflt=()=>{const r={};ROLES.forEach((x,i)=>r[x]=PERMS.map((_,j)=>x=='Admin'||(x=='Treasurer'&&[1,2,6,7,8].includes(j))||(x=='Credit Supervisor'&&[0,2,3,6,7].includes(j))||(x=='Credit Officer'&&[1,2].includes(j))));return r};
-let S={users:[{name:'System Admin',email:'admin@elitesacco.co.ug',role:'Admin'}],members:[],savings:[],loans:[],roles:dflt(),seq:0,non:[]};
-const banner=on=>{let b=document.getElementById('srvwarn');if(!on){if(b)b.remove();return}if(!b){b=document.createElement('div');b.id='srvwarn';b.setAttribute('role','alert');b.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#D62828;color:#fff;font:600 .85rem system-ui,sans-serif;padding:.6rem 1rem;text-align:center';b.textContent='Server storage is unavailable: changes are NOT being saved. Start server.js (node server.js) and reload.';document.body.appendChild(b)}};
-try{const r=await fetch('/api/state',{cache:'no-store'});if(r.status==200){const x=await r.json();if(x&&Array.isArray(x.users))S=x}else if(r.status!=204)throw 0}catch(e){banner(1)}S.non=S.non||[];S.reqs=S.reqs||[];S.lseq=S.lseq||0;S.audit=S.audit||[];S.sseq=S.sseq||0;
+const blank=()=>({users:[],members:[],savings:[],loans:[],roles:dflt(),seq:0,non:[]});
+let S=blank();
+const banner=on=>{let b=document.getElementById('srvwarn');if(!on){if(b)b.remove();return}if(!b){b=document.createElement('div');b.id='srvwarn';b.setAttribute('role','alert');b.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#D62828;color:#fff;font:600 .85rem system-ui,sans-serif;padding:.6rem 1rem;text-align:center';b.textContent='Changes are NOT being saved: the server cannot be reached. Check your connection; your work is kept on this screen until it reconnects.';document.body.appendChild(b)}};
+const fixS=()=>{S.non=S.non||[];S.reqs=S.reqs||[];S.lseq=S.lseq||0;S.audit=S.audit||[];S.sseq=S.sseq||0};fixS();
 let svT=0,svQ=Promise.resolve();
-const push=()=>{svT=0;svQ=svQ.then(()=>fetch('/api/state',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(S)}).then(r=>{if(!r.ok)throw 0;banner(0)}).catch(()=>banner(1)))};
-const save=()=>{clearTimeout(svT);svT=setTimeout(push,250)};
-addEventListener('pagehide',()=>{if(svT){clearTimeout(svT);svT=0;try{navigator.sendBeacon('/api/state',new Blob([JSON.stringify(S)],{type:'application/json'}))}catch(e){}}});
+const api=async(url,o={})=>{try{const r=await fetch(url,{method:o.method||'GET',credentials:'same-origin',cache:'no-store',headers:o.body?{'Content-Type':'application/json'}:{},body:o.body?JSON.stringify(o.body):undefined});let d={};try{d=await r.json()}catch(e){}if(r.status==401&&cu)sessionEnded();return{ok:r.ok,status:r.status,data:d}}catch(e){return{ok:false,status:0,data:{error:'Cannot reach the server. Check your connection and try again.'}}}};
+const body=()=>JSON.stringify({...S,users:undefined}); // the server owns users and passwords
+const push=()=>{svT=0;return svQ=svQ.then(()=>fetch('/api/state',{method:'PUT',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:body()}).then(r=>{if(r.status==401){sessionEnded();throw 0}if(!r.ok)throw 0;banner(0)}).catch(()=>banner(1)))};
+const save=()=>{if(!cu)return;clearTimeout(svT);svT=setTimeout(push,250)};
+addEventListener('pagehide',()=>{if(svT){clearTimeout(svT);svT=0;try{navigator.sendBeacon('/api/state',new Blob([body()],{type:'application/json'}))}catch(e){}}});
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const mem=a=>S.members.find(m=>m.acc==a);
-const ini=u=>u.ini||(u.name||'').split(/\s+/).map(w=>w[0]||'').join('').toUpperCase().slice(0,3);let cu=S.users[0];const me=()=>ini(cu);const isAdmin=()=>cu.role=='Admin';
+const ini=u=>u.ini||(u.name||'').split(/\s+/).map(w=>w[0]||'').join('').toUpperCase().slice(0,3);let cu=null;const me=()=>ini(cu);const isAdmin=()=>cu.role=='Admin';
 const dd=x=>/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(x)?String(x).replace('T',' '):iso(x);
 const audit=(act,part,u)=>{u=u||cu;(S.audit=S.audit||[]).push({t:new Date().toISOString(),ini:ini(u),user:u.name,role:u.role,act,part});if(S.audit.length>5000)S.audit.splice(0,S.audit.length-5000);save()};
 const who=l=>{const m=mem(l.acc);if(m)return{acc:m.acc,name:m.first+' '+m.last,nm:0};const n=S.non.find(x=>x.id==l.nid);return{acc:'',name:n?n.name:'Unknown',nm:1}};
 const nmv=w=>w.nm?`<i>${esc(w.name)}</i>`:esc(w.name);
-const mopts=()=>S.members.map(m=>`<option value="${m.acc}">${m.acc} — ${esc(m.first)} ${esc(m.last)}</option>`).join('');
-// login
-const f=$('#login form');f.onsubmit=e=>{e.preventDefault();const id=f.querySelector('[name=id]').value.trim().toLowerCase(),pw=f.querySelector('[name=pw]').value;let m=$('#lerr');if(!m){m=document.createElement('p');m.id='lerr';m.style.cssText='color:#D62828;font-weight:700;margin-top:1rem;text-align:center';f.appendChild(m)}
- const u=S.users.find(x=>(x.email.toLowerCase()==id||x.email.toLowerCase()==id+'@elitesacco.co.ug')&&(x.pw?x.pw==pw:(x.role=='Admin'&&pw=='Admin')));if(u){cu=u;audit('Login','Signed in successfully');m.textContent='';document.body.classList.add('in');$('#who').textContent='Signed in as '+u.email+' · '+u.role;$('#sbLogo').src=document.querySelector('.brand img').src;$('#wmLogo').src=document.querySelector('#login>img').src;go('home')}else{audit('Failed login','Failed sign-in attempt for "'+id+'"',{name:id||'unknown',role:'—',ini:'—'});m.textContent='Invalid email or password.'}};
-$('#logout').onclick=()=>{audit('Logout','Signed out');document.body.classList.remove('in','blank');pinReset();f.reset()};
+const mopts=()=>S.members.map(m=>`<option value="${esc(m.acc)}">${esc(m.acc)} — ${esc(m.first)} ${esc(m.last)}</option>`).join('');
+// login (server-side: the browser never sees any password, only a session cookie)
+const f=$('#login form');let busy=0;
+const lerr=t=>{let m=$('#lerr');if(!m){m=document.createElement('p');m.id='lerr';m.setAttribute('role','alert');m.style.cssText='color:#D62828;font-weight:700;margin-top:1rem;text-align:center';f.appendChild(m)}m.textContent=t||''};
+const HND=s=>String(s||'').trim().toLowerCase().replace('@elitesacco.co.ug','').replace(/\s+/g,'.');
+const toLogin=msg=>{cu=null;S=blank();fixS();fixR();clearTimeout(svT);svT=0;V.innerHTML='';document.body.classList.remove('in','blank');pinReset();f.reset();banner(0);lerr(msg||'')};
+const sessionEnded=()=>{if(cu)toLogin('Your session has ended. Please sign in again. Changes made after your last save were not stored.')};
+const forceChange=user=>new Promise(res=>{const d=$('#chgmodal'),fm=$('#chgform'),m=$('#chgmsg'),adm=user.role=='Admin';
+ fm.reset();m.textContent='';$('#chgHandleRow').hidden=!adm;if(adm)$('#chgh').value=HND(user.email);
+ fm.onsubmit=async e=>{e.preventDefault();m.textContent='';const cur=fm.cur.value,p1=fm.np1.value;
+  if(!cur||!p1)return m.textContent='Fill in all the fields.';if(p1!==fm.np2.value)return m.textContent='The new passwords do not match.';
+  const b=$('#chgok');b.disabled=true;const r=await api('/api/auth/change-password',{method:'POST',body:{currentPassword:cur,newPassword:p1,newHandle:adm?HND(fm.h.value):undefined}});b.disabled=false;
+  if(!r.ok)return m.textContent=r.data.error||'Could not change the password.';
+  fm.reset();d.close();res(r.data)};
+ $('#chgout').onclick=async e=>{e.preventDefault();fm.reset();d.close();await api('/api/auth/logout',{method:'POST'});res(null)};
+ d.oncancel=e=>e.preventDefault();d.showModal();$('#chgcur').focus()});
+const enter=async(d,fresh)=>{
+ if(d.mustChange){d=await forceChange(d.user);if(!d)return toLogin('')}
+ let r;try{r=await fetch('/api/state',{credentials:'same-origin',cache:'no-store'})}catch(e){return toLogin('Could not reach the server. Try again.')}
+ if(!r.ok)return toLogin(r.status==401?'Please sign in again.':'Could not load the data from the server. Try again.');
+ S=Object.assign(blank(),await r.json());fixS();fixR();
+ cu=S.users.find(x=>x.id==d.user.id)||{...d.user};
+ if(fresh)audit('Login','Signed in successfully');
+ $('#who').textContent='Signed in as '+cu.email+' · '+cu.role;
+ document.body.classList.add('in');$('#sbLogo').src=document.querySelector('.brand img').src;$('#wmLogo').src=document.querySelector('#login>img').src;go('home')};
+f.onsubmit=async e=>{e.preventDefault();if(busy)return;const id=f.querySelector('[name=id]').value.trim(),pw=f.querySelector('[name=pw]').value;lerr('');busy=1;
+ const r=await api('/api/auth/login',{method:'POST',body:{id,password:pw}});busy=0;
+ f.querySelector('[name=pw]').value='';if(!r.ok)return lerr(r.data.error||'Sign-in failed.');
+ f.reset();await enter(r.data,1)};
+$('#logout').onclick=async()=>{audit('Logout','Signed out');clearTimeout(svT);await push();await api('/api/auth/logout',{method:'POST'});toLogin('')};
 // sidebar
 $('#side').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.sub){const s=$('#side');$('#'+b.dataset.sub).classList.toggle('show');if(s.classList.contains('manual')){if(!s.classList.contains('pin')){s.classList.add('pin');document.body.classList.add('pinned');$('#pinTx').textContent='Hide dashboard';$('#pinBtn').setAttribute('aria-expanded','true');$('#pinBtn').title='Hide the dashboard'}}else s.classList.add('open')}
@@ -393,28 +399,28 @@ users(){V.innerHTML=`<div class="card"><h3>Create system user</h3><div class="ro
  const m2=(t,e)=>{const m=$('#msg2');m.className='msg'+(e?' err':'');m.textContent=t};
  if(!isAdmin()){['#ua','#rb'].forEach(i=>{const b=$(i);b.disabled=true;b.style.opacity=.5});say('Only the System Admin can create users or reset credentials.',1)}
  $('#un').onblur=()=>{if(!$('#ue').value.trim()){const f=hnd($('#un').value.split(/\s+/)[0]).replace(/[^a-z0-9._-]/g,'');$('#ue').value=f}};
- $('#ua').onclick=()=>{if(!isAdmin())return say('Only the System Admin can create users.',1);const h=hnd($('#ue').value);
+ $('#ua').onclick=async()=>{if(!isAdmin())return say('Only the System Admin can create users.',1);const h=hnd($('#ue').value);
   if(!$('#un').value.trim()||!$('#up').value)return say('Name, login handle and password are required.',1);
   if(!okH(h))return say('Login handle may contain only letters, numbers, dots, hyphens and underscores (e.g. jane).',1);
-  if($('#up').value.length<6)return say('Password must be at least 6 characters.',1);
+  if($('#up').value.length<10)return say('Password must be at least 10 characters.',1);
   const em=h+DOM;if(taken(em,-1))return say(em+' is already in use. Choose a different handle.',1);
-  S.users.push({name:$('#un').value.trim(),email:em,role:$('#ur').value,ini:$('#ui').value.trim().toUpperCase()||ini({name:$('#un').value}),pw:$('#up').value});audit('User created','Created system user '+$('#un').value.trim()+' ('+$('#ur').value+', '+em+')');save();R.users();say('User created. Login handle: '+em)};
+  const rc=await api('/api/users',{method:'POST',body:{name:$('#un').value.trim(),handle:h,role:$('#ur').value,ini:$('#ui').value.trim(),password:$('#up').value}});if(!rc.ok)return say(rc.data.error||'Could not create the user.',1);S.users=rc.data.users;audit('User created','Created system user '+$('#un').value.trim()+' ('+$('#ur').value+', '+em+')');save();R.users();say('User created. Login handle: '+em+'. They must choose their own password at first sign-in.')};
  $('#rs').onchange=()=>{$('#rh').value=hnd(S.users[$('#rs').value].email)};$('#rs').onchange();
- const doReset=()=>{if(!isAdmin())return m2('Only the System Admin can reset credentials.',1);const i=+$('#rs').value,u=S.users[i],h=hnd($('#rh').value),p=$('#rp1').value;
+ const doReset=async()=>{if(!isAdmin())return m2('Only the System Admin can reset credentials.',1);const i=+$('#rs').value,u=S.users[i],h=hnd($('#rh').value),p=$('#rp1').value;
   if(!u)return m2('Select a user.',1);if(!okH(h))return m2('Login handle may contain only letters, numbers, dots, hyphens and underscores.',1);
-  if(p.length<6)return m2('New password must be at least 6 characters.',1);if(p!==$('#rp2').value)return m2('Passwords do not match.',1);
+  if(p.length<10)return m2('New password must be at least 10 characters.',1);if(p!==$('#rp2').value)return m2('Passwords do not match.',1);
   const em=h+DOM;if(taken(em,i))return m2(em+' is already in use by another user.',1);
-  const old=u.email;u.email=em;u.pw=p;audit('Credentials reset','Reset login credentials for '+u.name+' ('+(old==em?em:old+' → '+em)+')');save();
-  if(u===cu)$('#who').textContent='Signed in as '+u.email+' · '+u.role;R.users();m2('Credentials reset for '+u.name+'. New login handle: '+em)};
+  const rr=await api('/api/users/reset',{method:'POST',body:{id:u.id,handle:h,password:p}});if(!rr.ok)return m2(rr.data.error||'Could not reset the credentials.',1);const old=u.email;S.users=rr.data.users;if(cu&&u.id==cu.id){cu=S.users.find(x=>x.id==cu.id)||cu}audit('Credentials reset','Reset login credentials for '+u.name+' ('+(old==em?em:old+' → '+em)+')');save();
+  if(cu&&u.id==cu.id)$('#who').textContent='Signed in as '+cu.email+' · '+cu.role;R.users();m2('Credentials reset for '+u.name+'. New login handle: '+em+'. They must choose a new password at next sign-in.')};
  $('#rb').onclick=doReset;
  V.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{$('#rs').value=b.dataset.r;$('#rs').onchange();$('#rp1').focus();$('#rs').scrollIntoView({behavior:'smooth',block:'center'})});
- V.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{if(!isAdmin())return say('Only the System Admin can remove users.',1);const ru=S.users[b.dataset.d];S.users.splice(b.dataset.d,1);audit('User removed','Removed system user '+(ru?ru.name+' ('+ru.email+')':''));save();R.users()})},
+ V.querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{if(!isAdmin())return say('Only the System Admin can remove users.',1);const ru=S.users[b.dataset.d];if(!ru)return;if(!confirm('Remove '+ru.name+'?'))return;const rd=await api('/api/users/'+ru.id,{method:'DELETE'});if(!rd.ok)return say(rd.data.error||'Could not remove the user.',1);S.users=rd.data.users;audit('User removed','Removed system user '+(ru?ru.name+' ('+ru.email+')':''));save();R.users()})},
 access(){V.innerHTML=`<div class="card"><h3>Tick the permissions each role holds</h3>${tbl(['Permission',...ROLES],PERMS.map((p,j)=>[p,...ROLES.map(r=>`<input type="checkbox" data-r="${r}" data-j="${j}" ${S.roles[r][j]?'checked':''} ${r=='Admin'?'disabled':''}>`)]))}<button class="btn" id="sr">Save access levels</button><button class="btn alt2" id="rr">Reset defaults</button><div id="msg" class="msg"></div></div>`;
  $('#sr').onclick=()=>{V.querySelectorAll('[data-r]').forEach(c=>S.roles[c.dataset.r][c.dataset.j]=c.checked);audit('Access levels changed','Updated role permissions');save();say('Access levels saved.')};$('#rr').onclick=()=>{S.roles=dflt();audit('Access levels reset','Restored default role permissions');save();R.access()}},
 members(){V.innerHTML=`<div class="card"><h3 id="mh">Add member</h3><div class="row"><div><label>First name</label><input id="mf"></div><div><label>Last name</label><input id="ml"></div><div><label>Date of birth</label><input id="md" type="date"></div><div><label>Gender</label><select id="mg"><option value="F">Female (F)</option><option value="M">Male (M)</option></select></div><div><label>Address</label><input id="ma"></div><div><label>National ID No. (NIN)</label><input id="mn" maxlength="14"></div><div><label>Telephone</label><input id="mt" type="tel"></div><div><label>Email (optional)</label><input id="me" type="email"></div></div>
 <label>Passport photo</label><div style="display:flex;gap:1rem;align-items:center"><div class="photo" id="ph">No photo</div><input id="pf" type="file" accept="image/*" style="max-width:300px"></div>
 <p style="margin-top:.8rem">Account number: <b id="an"></b></p><button class="btn" id="ms">Save member</button><button class="btn alt2" id="mc">Clear</button><div id="msg" class="msg"></div></div>
-<div class="card"><h3>Members</h3>${tbl(['Photo','Account','Name','DOB','NIN','Telephone','Address',''],S.members.map(m=>[`<div class="photo" style="width:36px;height:44px;background-image:url(${m.photo||''})"></div>`,m.acc,esc(m.first+' '+m.last),m.dob,esc(m.nin),esc(m.tel),esc(m.addr),`<button class="btn alt2" style="margin:0;padding:.3rem .8rem" data-e="${m.acc}">Edit</button>`]))}</div>`;
+<div class="card"><h3>Members</h3>${tbl(['Photo','Account','Name','DOB','NIN','Telephone','Address',''],S.members.map(m=>[`<div class="photo" style="width:36px;height:44px;background-image:url(${m.photo||''})"></div>`,m.acc,esc(m.first+' '+m.last),m.dob,esc(m.nin),esc(m.tel),esc(m.addr),`<button class="btn alt2" style="margin:0;padding:.3rem .8rem" data-e="${esc(m.acc)}">Edit</button>`]))}</div>`;
  let ed=null,photo='';const upd=()=>{$('#an').textContent=ed?ed.acc:`ES-${$('#mg').value} ${String(S.seq+1).padStart(6,'0')}`};upd();$('#mg').onchange=upd;
  $('#pf').onchange=e=>{const fl=e.target.files[0];if(!fl)return;const r=new FileReader();r.onload=()=>{photo=r.result;$('#ph').style.backgroundImage=`url(${photo})`;$('#ph').textContent=''};r.readAsDataURL(fl)};
  $('#mc').onclick=R.members;
@@ -514,7 +520,7 @@ const dl=(blob,name)=>{const a=document.createElement('a');a.href=URL.createObje
 async function readLoanFile(file){
  if(/\.pdf$/i.test(file.name)){
   if(!window.pdfjsLib)throw new Error('PDF reader could not load — check your internet connection.');
-  if(!pdfjsLib.GlobalWorkerOptions.workerSrc){const w=await(await fetch('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js')).text();pdfjsLib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([w],{type:'text/javascript'}))}
+  pdfjsLib.GlobalWorkerOptions.workerSrc='/vendor/pdf.worker.min.js';
   const doc=await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;let hdr=null;const out=[];
   for(let p=1;p<=doc.numPages;p++){const tc=await(await doc.getPage(p)).getTextContent();const lines=[];
    tc.items.filter(i=>i.str.trim()).map(i=>({s:i.str.trim(),x:i.transform[4],y:i.transform[5]})).sort((a,b)=>b.y-a.y).forEach(it=>{const L=lines.find(l=>Math.abs(l.y-it.y)<2.5);L?L.c.push(it):lines.push({y:it.y,c:[it]})});
@@ -609,6 +615,7 @@ audit(){if(!can('audit'))return R.home();
  const ts=t=>{const d=new Date(t);return fmtD(d)+' '+p2(d.getHours())+':'+p2(d.getMinutes())+':'+p2(d.getSeconds())};
  const us=[...new Set(log.map(x=>x.user))].sort(),ac=[...new Set(log.map(x=>x.act))].sort();
  V.innerHTML=`<div class="card"><h3>System activity log</h3><p class="note">Read-only record of actions performed by system users — time-stamped, with the officer's initials. Entries cannot be edited or deleted from here.</p><div class="row"><div><label>System user</label><select id="fu"><option value="">All users</option>${us.map(u=>`<option>${esc(u)}</option>`).join('')}</select></div><div><label>Activity</label><select id="fa"><option value="">All activities</option>${ac.map(u=>`<option>${esc(u)}</option>`).join('')}</select></div><div><label>From</label><input id="f1" type="date"></div><div><label>To</label><input id="f2" type="date"></div><div><label>Search</label><input id="fq" placeholder="Particulars, initials…"></div></div><div class="noprint"><button class="btn alt2" id="ac1">Export CSV</button><button class="btn alt2" id="ap1">Print</button></div><p class="note" id="acn"></p><div id="rep"><div id="atb"></div></div></div>`;
+ if(isAdmin())api('/api/auth/log').then(r=>{if(!r.ok||!r.data.rows)return;const d=document.createElement('div');d.className='card';const ev={login_ok:'Signed in',login_failed:'Failed sign-in',login_blocked:'Blocked (too many attempts)',logout:'Signed out',password_changed:'Password changed',password_change_failed:'Wrong current password',user_created:'User created',credentials_reset:'Credentials reset',user_removed:'User removed'};d.innerHTML='<h3>Sign-in activity (recorded by the server)</h3><p class="note">Most recent 100 events. Failed and blocked attempts are listed here too.</p>'+tbl(['Time','Event','Login handle','Address','Detail'],r.data.rows.slice(0,100).map(x=>[esc(String(x.t).replace('T',' ').slice(0,19)),esc(ev[x.event]||x.event),esc(x.handle||''),esc(x.ip||''),esc(x.detail||'')]));V.appendChild(d)});
  let cur=[];
  const draw=()=>{const u=$('#fu').value,a=$('#fa').value,d1=$('#f1').value,d2=$('#f2').value,q=$('#fq').value.trim().toLowerCase();
   cur=log.filter(x=>{const dt=fmtD(new Date(x.t));return(!u||x.user==u)&&(!a||x.act==a)&&(!d1||dt>=d1)&&(!d2||dt<=d2)&&(!q||(x.part+' '+x.act+' '+x.user+' '+x.ini).toLowerCase().includes(q))});
@@ -691,9 +698,9 @@ lsec(){
 });
 /* ===================== REGULATORY RETURNS (Reports > Auditing) ===================== */
 T.reports='Statements';T.regrep='Auditing — Regulatory Returns';LA.regrep=['Admin','Treasurer','Credit Supervisor'];
-S.regin=S.regin||{};
+
 const RC0={reg:'Uganda Microfinance Regulatory Authority (UMRA)',lic:'',minLiq:15,minCore:10,minInst:8,maxP30:5,maxP90:2,pr:[1,5,25,50,100]};
-S.rcfg=Object.assign({},RC0,S.rcfg||{});if(!Array.isArray(S.rcfg.pr)||S.rcfg.pr.length!=5)S.rcfg.pr=RC0.pr.slice();
+const fixR=()=>{S.regin=S.regin||{};S.rcfg=Object.assign({},RC0,S.rcfg||{});if(!Array.isArray(S.rcfg.pr)||S.rcfg.pr.length!=5)S.rcfg.pr=RC0.pr.slice();};
 const RIS=[['cash','Cash on hand'],['bank','Bank balances'],['liq','Other liquid investments (T-bills, fixed deposits)'],['oa','Other assets (fixed assets, prepayments)'],['ol','Other liabilities (borrowings, payables) — treated as short-term'],['sh','Member share capital'],['rs','Statutory / other reserves']];
 const RIF=[['fee','Fee & other income (this month)'],['sint','Interest / dividends paid on savings (this month)'],['opx','Operating expenses (this month)']];
 const MN3=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -891,6 +898,7 @@ regrep(){if(!can('regrep'))return R.home();SC={};
   audit('Regulatory settings changed','Updated regulator details, benchmarks and provision rates');save();SC={};draw();m2('Settings saved.')};
  draw()}
 });
+const boot=async()=>{const r=await api('/api/auth/me');if(r.ok)await enter(r.data,0)};boot();
 })();
 </script>
 <script>
@@ -901,8 +909,7 @@ if('serviceWorker' in navigator){
       reg.addEventListener('updatefound',()=>{const w=reg.installing;w&&w.addEventListener('statechange',()=>{
         if(w.state==='installed'&&navigator.serviceWorker.controller)w.postMessage({type:'SKIP_WAITING'});});});
     }).catch(()=>{});
-    const flush=()=>navigator.serviceWorker.ready.then(r=>r.active&&r.active.postMessage({type:'FLUSH'})).catch(()=>{});
-    addEventListener('online',flush);flush();
+
   });
 }
 </script>

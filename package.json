@@ -1,13 +1,14 @@
 {
   "name": "elite-sacco-mbarara",
-  "version": "1.0.0",
-  "description": "Elite SACCO Mbarara — standalone Express + SQLite (better-sqlite3) server and single-page app",
+  "version": "2.0.0",
+  "description": "Elite SACCO Mbarara \u2014 Express + SQLite (better-sqlite3) server with server-side login, and a single-page PWA",
   "main": "server.js",
   "private": true,
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "start:network": "HOST=0.0.0.0 node server.js"
+    "start:network": "HOST=0.0.0.0 node server.js",
+    "reset-admin": "node reset-admin.js"
   },
   "engines": {
     "node": ">=20"
