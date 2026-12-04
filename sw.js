@@ -14,7 +14,7 @@
  */
 'use strict';
 
-const VERSION = 'v2.0.0'; // bump to force clients to refresh the shell
+const VERSION = 'v2.1.0'; // bump to force clients to refresh the shell
 const SHELL_CACHE = 'esacco-shell-' + VERSION;
 
 const SHELL_REQUIRED = ['/'];
