@@ -33,6 +33,9 @@
  *   - Users and role permissions are controlled by the server: creating users, resetting
  *     credentials and removing users are Admin-only endpoints, and saving the app state cannot
  *     change them (non-Admins cannot change role permissions).
+ *   - Access Levels are enforced here, not just on the screens: every save is compared with the stored data
+ *     and refused if the user may not make that change (see rules.js). Only the System Admin can edit or
+ *     delete existing members, loan requests, loans, repayments, deposits and withdrawals.
  *   - The activity log only grows: old entries cannot be edited or removed through the API.
  *   - Login is rate-limited per IP and per handle. State-changing requests must come from this
  *     site's own origin (CSRF defence).
@@ -48,8 +51,10 @@
  *   POST /api/users            (Admin) {name, handle, role, ini, password}
  *   POST /api/users/reset      (Admin) {id, handle?, password}
  *   DELETE /api/users/:id      (Admin)
- *   GET  /api/state            full application state (users injected by the server)
- *   PUT  /api/state            replace state (POST also accepted: used by sendBeacon on page close)
+ *   GET  /api/state            application state as this role may see it (users injected by the server)
+ *   GET  /api/state/rev        current version number (to detect other users' saves)
+ *   PUT  /api/state            save; must carry the _rev it was loaded with; 403 if not permitted, 409 if stale
+ *                              (POST also accepted: used by sendBeacon on page close)
  *   GET  /healthz              "ok"
  *   GET  /api/data, POST /api/save   (Admin) relational JSON API over app.db
  */
@@ -61,6 +66,7 @@ const crypto = require('crypto');
 const express = require('express');
 const Database = require('better-sqlite3');
 const auth = require('./auth');
+const rules = require('./rules');
 
 const PORT = Number(process.env.PORT) || 8080;
 const HOST = process.env.HOST || '127.0.0.1';
@@ -129,15 +135,19 @@ db.exec(`
 `);
 // columns added for server-side auth (the users table already ships in app.db)
 {
+  const st = db.prepare('PRAGMA table_info(app_state)').all().map((c) => c.name);
+  if (!st.includes('rev')) db.exec('ALTER TABLE app_state ADD COLUMN rev INTEGER NOT NULL DEFAULT 0');
+}
+{
   const have = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
   if (!have.includes('must_change')) db.exec('ALTER TABLE users ADD COLUMN must_change INTEGER NOT NULL DEFAULT 0');
   if (!have.includes('last_login')) db.exec('ALTER TABLE users ADD COLUMN last_login TEXT');
 }
 
-const qGet = db.prepare('SELECT json AS data, updated AS updated_at FROM app_state WHERE id = 1');
+const qGet = db.prepare('SELECT json AS data, updated AS updated_at, rev FROM app_state WHERE id = 1');
 const qUpsert = db.prepare(`
-  INSERT INTO app_state (id, json, updated) VALUES (1, @data, @ts)
-  ON CONFLICT(id) DO UPDATE SET json = excluded.json, updated = excluded.updated
+  INSERT INTO app_state (id, json, updated, rev) VALUES (1, @data, @ts, 1)
+  ON CONFLICT(id) DO UPDATE SET json = excluded.json, updated = excluded.updated, rev = app_state.rev + 1
 `);
 const qLastSnap = db.prepare('SELECT created_at FROM state_history ORDER BY id DESC LIMIT 1');
 const qAddSnap = db.prepare('INSERT INTO state_history (data, created_at) VALUES (?, ?)');
@@ -532,63 +542,58 @@ app.delete('/api/users/:id', requireAuth, requireAdmin, (req, res) => {
 /* ---------------- application state ---------------- */
 const isState = (o) => o && typeof o === 'object' && !Array.isArray(o);
 
+const readStored = () => {
+  const row = qGet.get();
+  if (!row) return { state: {}, rev: 0 };
+  let o;
+  try { o = JSON.parse(row.data); } catch (e) { throw new Error('stored state is not valid JSON'); }
+  return { state: isState(o) ? o : {}, rev: row.rev || 0 };
+};
+
 app.get('/api/state', requireAuth, (req, res) => {
-  let o = {};
+  let cur;
   try {
-    const row = qGet.get();
-    if (row) o = JSON.parse(row.data);
+    cur = readStored();
   } catch (e) {
     console.error('Read failed:', e.message);
     return res.status(500).type('text/plain').send('Cannot read data');
   }
-  if (!isState(o)) o = {};
-  o.users = publicUsers(); // the server owns the user list; credentials are never included
+  const o = rules.visibleState(cur.state, req.user.role); // each role only receives what it may see
+  o.roles = rules.normalizeRoles(cur.state.roles);
+  o.users = publicUsers();                                  // the server owns the user list; credentials are never included
+  o._rev = cur.rev;
   res.json(o);
 });
 
-// The activity log only grows: whatever the browser sends is merged into what is already stored,
-// so entries cannot be edited or removed through the API (and two staff saving at once keep each other's entries).
-const auditKey = (e) => [e.t, e.user, e.act, e.part].join('\u0001');
-const mergeAudit = (stored, incoming) => {
-  const out = Array.isArray(stored) ? stored.filter((e) => e && typeof e === 'object') : [];
-  const seen = new Set(out.map(auditKey));
-  if (Array.isArray(incoming)) {
-    for (const e of incoming) {
-      if (!e || typeof e !== 'object' || Array.isArray(e)) continue;
-      const k = auditKey(e);
-      if (!seen.has(k)) {
-        seen.add(k);
-        out.push(e);
-      }
-    }
-  }
-  out.sort((a, b) => (String(a.t) < String(b.t) ? -1 : String(a.t) > String(b.t) ? 1 : 0));
-  if (out.length > AUDIT_MAX) out.splice(0, out.length - AUDIT_MAX);
-  return out;
-};
+// cheap "has anything changed?" check used by the app to tell staff when another user saved
+app.get('/api/state/rev', requireAuth, (req, res) => {
+  const row = qGet.get();
+  res.json({ rev: row ? row.rev || 0 : 0 });
+});
 
 const writeState = (req, res) => {
   const incoming = req.body;
-  if (!isState(incoming)) return res.status(400).type('text/plain').send('Invalid state');
+  if (!isState(incoming)) return res.status(400).json({ error: 'Invalid state', code: 'BAD_STATE' });
   try {
-    let stored = {};
-    const row = qGet.get();
-    if (row) {
-      try { stored = JSON.parse(row.data); } catch (e) { stored = {}; }
+    const cur = readStored();
+    // Optimistic concurrency: the browser must have seen the latest saved version. Otherwise it would
+    // overwrite (or be misread as deleting) another user's work.
+    if (!Number.isInteger(incoming._rev) || incoming._rev !== cur.rev) {
+      return res.status(409).json({ error: 'Another user saved changes at the same time. The screen has been refreshed with the latest data; please repeat your last action.', code: 'STALE' });
     }
-    if (!isState(stored)) stored = {};
-    delete incoming.users; // users and passwords are managed only through /api/users
-    if (req.user.role !== 'Admin') {
-      // role permissions can only be changed by the Admin
-      if (stored.roles !== undefined) incoming.roles = stored.roles;
-      else delete incoming.roles;
+    const verdict = rules.authorize({ user: req.user, stored: cur.state, incoming });
+    if (verdict.violations.length) {
+      logAuth('change_denied', req.user.email, req, verdict.violations.join(' | '));
+      return res.status(403).json({
+        error: verdict.violations.slice(0, 3).join(' ') + (verdict.violations.length > 3 ? ' (+' + (verdict.violations.length - 3) + ' more)' : ''),
+        code: 'FORBIDDEN_CHANGE',
+      });
     }
-    incoming.audit = mergeAudit(stored.audit, incoming.audit);
-    saveState(JSON.stringify(incoming));
-    res.status(204).end();
+    saveState(JSON.stringify(verdict.state));
+    res.json({ rev: qGet.get().rev });
   } catch (e) {
     console.error('Write failed:', e.message);
-    res.status(500).type('text/plain').send('Write failed');
+    res.status(500).json({ error: 'Write failed', code: 'WRITE_FAILED' });
   }
 };
 app.put('/api/state', requireAuth, jsonBody, writeState);
@@ -792,12 +797,10 @@ app.use((req, res) => {
 // error handler: oversized / malformed bodies
 app.use((err, req, res, next) => {
   if (res.headersSent) return next(err);
-  if (req.path.startsWith('/api/') && !req.path.startsWith('/api/state')) {
+  if (req.path.startsWith('/api/')) {
     if (err.type === 'entity.too.large') return res.status(413).json({ error: 'Too large' });
     if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Invalid JSON' });
   }
-  if (err.type === 'entity.too.large') return res.status(413).type('text/plain').send('Too large');
-  if (err.type === 'entity.parse.failed') return res.status(400).type('text/plain').send('Invalid state');
   console.error(err);
   res.status(500).type('text/plain').send('Server error');
 });

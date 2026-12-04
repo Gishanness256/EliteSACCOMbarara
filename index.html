@@ -115,17 +115,18 @@ input:focus{outline:none;background:var(--white);border-color:var(--blue);box-sh
 .alt a:hover{border-bottom-color:var(--blue)}
 .alt a:focus-visible{outline:3px solid #A9BBF0;outline-offset:3px;border-radius:4px}
 /* picture-in-picture registration window */
-dialog#chgmodal{
+dialog#chgmodal,dialog#edmodal{
   border:0;padding:0;background:transparent;color:var(--blue-ink);
   width:min(640px,calc(100% - 1.5rem));max-height:calc(100dvh - 1.5rem);margin:auto;overflow:visible;
 }
-dialog#chgmodal::backdrop{background:rgba(10,26,74,.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
-dialog#chgmodal[open]{animation:rise .35s cubic-bezier(.2,.8,.2,1) both}
+dialog#chgmodal::backdrop,dialog#edmodal::backdrop{background:rgba(10,26,74,.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+dialog#chgmodal[open],dialog#edmodal[open]{animation:rise .35s cubic-bezier(.2,.8,.2,1) both}
 .modal-card{
   position:relative;background:var(--white);border-radius:28px;border-top:6px solid var(--blue);
   padding:2rem 2rem 1.8rem;max-height:calc(100dvh - 1.5rem);overflow-y:auto;
   box-shadow:0 40px 80px -20px rgba(5,15,50,.7);
 }
+dialog#edmodal textarea{width:100%;font:inherit;padding:.6rem .8rem;border:2px solid #C8D3F0;border-radius:12px;resize:vertical}
 .modal-card h2{font-size:1.7rem;margin-bottom:.4rem;padding-right:2.5rem}
 .modal-close{
   position:absolute;top:.9rem;right:.9rem;width:38px;height:38px;border:0;border-radius:50%;cursor:pointer;
@@ -313,7 +314,7 @@ tabs.forEach(t=>t.addEventListener('click',()=>{
 const $=s=>document.querySelector(s),V=$('#view'),fmt=n=>'UGX '+Math.round(n||0).toLocaleString(),iso=d=>new Date(d).toISOString().slice(0,10);
 const PERMS=['Approve loans','Acknowledge savings/deposits','Acknowledge loan repayments','Set interest rates','Create/remove system users','Create/remove member accounts','Weekly reports','Monthly reports','Annual reports'];
 const ROLES=['Admin','Treasurer','Credit Supervisor','Credit Officer'];
-const dflt=()=>{const r={};ROLES.forEach((x,i)=>r[x]=PERMS.map((_,j)=>x=='Admin'||(x=='Treasurer'&&[1,2,6,7,8].includes(j))||(x=='Credit Supervisor'&&[0,2,3,6,7].includes(j))||(x=='Credit Officer'&&[1,2].includes(j))));return r};
+const dflt=()=>{const r={};ROLES.forEach((x,i)=>r[x]=PERMS.map((_,j)=>x=='Admin'||(x=='Treasurer'&&[1,2,6,7,8].includes(j))||(x=='Credit Supervisor'&&[2,3,6,7].includes(j))||(x=='Credit Officer'&&[1,2].includes(j))));return r};
 const blank=()=>({users:[],members:[],savings:[],loans:[],roles:dflt(),seq:0,non:[]});
 let S=blank();
 const banner=on=>{let b=document.getElementById('srvwarn');if(!on){if(b)b.remove();return}if(!b){b=document.createElement('div');b.id='srvwarn';b.setAttribute('role','alert');b.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#D62828;color:#fff;font:600 .85rem system-ui,sans-serif;padding:.6rem 1rem;text-align:center';b.textContent='Changes are NOT being saved: the server cannot be reached. Check your connection; your work is kept on this screen until it reconnects.';document.body.appendChild(b)}};
@@ -321,12 +322,18 @@ const fixS=()=>{S.non=S.non||[];S.reqs=S.reqs||[];S.lseq=S.lseq||0;S.audit=S.aud
 let svT=0,svQ=Promise.resolve();
 const api=async(url,o={})=>{try{const r=await fetch(url,{method:o.method||'GET',credentials:'same-origin',cache:'no-store',headers:o.body?{'Content-Type':'application/json'}:{},body:o.body?JSON.stringify(o.body):undefined});let d={};try{d=await r.json()}catch(e){}if(r.status==401&&cu)sessionEnded();return{ok:r.ok,status:r.status,data:d}}catch(e){return{ok:false,status:0,data:{error:'Cannot reach the server. Check your connection and try again.'}}}};
 const body=()=>JSON.stringify({...S,users:undefined}); // the server owns users and passwords
-const push=()=>{svT=0;return svQ=svQ.then(()=>fetch('/api/state',{method:'PUT',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:body()}).then(r=>{if(r.status==401){sessionEnded();throw 0}if(!r.ok)throw 0;banner(0)}).catch(()=>banner(1)))};
+const push=()=>{svT=0;return svQ=svQ.then(()=>fetch('/api/state',{method:'PUT',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:body()}).then(async r=>{if(r.status==401){sessionEnded();throw 0}let d={};try{d=await r.json()}catch(e){}if(r.status==403||r.status==409){banner(0);await resync(d.error||'Your last change was not allowed and has been undone.');return}if(!r.ok)throw 0;if(d.rev!==undefined)S._rev=d.rev;banner(0)}).catch(()=>banner(1)))};
+let curV='home';
+const notice=(t,err)=>{let n=document.getElementById('notice');if(!n){n=document.createElement('div');n.id='notice';n.setAttribute('role','alert');n.style.cssText='position:fixed;left:50%;top:1rem;transform:translateX(-50%);z-index:99998;max-width:min(680px,92vw);padding:.7rem 1.1rem;border-radius:12px;font:600 .9rem system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.25);cursor:pointer;color:#fff';n.title='Click to dismiss';n.onclick=()=>n.remove();document.body.appendChild(n)}n.style.background=err?'#D62828':'#1B3C91';n.textContent=t;clearTimeout(n._t);n._t=setTimeout(()=>n.remove(),14000)};
+const resync=async msg=>{let r;try{r=await fetch('/api/state',{credentials:'same-origin',cache:'no-store'})}catch(e){return}if(r.status==401)return sessionEnded();if(!r.ok)return;S=Object.assign(blank(),await r.json());fixS();fixR();cu=S.users.find(x=>x.id==cu.id)||cu;const sb=document.getElementById('stalebar');if(sb)sb.remove();if(msg)notice(msg,1);go(curV)};
+const staleBar=()=>{if(document.getElementById('stalebar'))return;const b=document.createElement('div');b.id='stalebar';b.setAttribute('role','status');b.style.cssText='position:fixed;left:0;right:0;top:0;z-index:99997;background:#1B3C91;color:#fff;font:600 .85rem system-ui,sans-serif;padding:.5rem 1rem;text-align:center';b.innerHTML='Another user has saved changes. <button type="button" style="margin-left:.6rem;padding:.25rem .8rem;border:0;border-radius:8px;font:inherit;cursor:pointer">Refresh now</button>';b.querySelector('button').onclick=()=>resync();document.body.appendChild(b)};
+setInterval(async()=>{if(!cu||document.hidden||svT)return;try{const r=await fetch('/api/state/rev',{credentials:'same-origin',cache:'no-store'});if(r.status==401)return sessionEnded();if(!r.ok)return;const d=await r.json();if(d.rev!==S._rev)staleBar()}catch(e){}},30000);
 const save=()=>{if(!cu)return;clearTimeout(svT);svT=setTimeout(push,250)};
 addEventListener('pagehide',()=>{if(svT){clearTimeout(svT);svT=0;try{navigator.sendBeacon('/api/state',new Blob([body()],{type:'application/json'}))}catch(e){}}});
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const mem=a=>S.members.find(m=>m.acc==a);
-const ini=u=>u.ini||(u.name||'').split(/\s+/).map(w=>w[0]||'').join('').toUpperCase().slice(0,3);let cu=null;const me=()=>ini(cu);const isAdmin=()=>cu.role=='Admin';
+const ini=u=>u.ini||(u.name||'').split(/\s+/).map(w=>w[0]||'').join('').toUpperCase().slice(0,3);let cu=null;const me=()=>ini(cu);const isAdmin=()=>!!cu&&cu.role=='Admin';const perm=j=>!!cu&&(cu.role=='Admin'||!!(S.roles[cu.role]&&S.roles[cu.role][j]));
+let sFilter='';
 const dd=x=>/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(x)?String(x).replace('T',' '):iso(x);
 const audit=(act,part,u)=>{u=u||cu;(S.audit=S.audit||[]).push({t:new Date().toISOString(),ini:ini(u),user:u.name,role:u.role,act,part});if(S.audit.length>5000)S.audit.splice(0,S.audit.length-5000);save()};
 const who=l=>{const m=mem(l.acc);if(m)return{acc:m.acc,name:m.first+' '+m.last,nm:0};const n=S.non.find(x=>x.id==l.nid);return{acc:'',name:n?n.name:'Unknown',nm:1}};
@@ -372,12 +379,68 @@ $('#pinBtn').onclick=()=>{const s=$('#side'),show=!(s.classList.contains('pin')|
 const tg=()=>{document.body.classList.toggle('blank');$('#side').classList.remove('open');$('#cfg').classList.remove('show');$('#lnm').classList.remove('show');$('#svm').classList.remove('show');$('#pfm').classList.remove('show');$('#rpm').classList.remove('show');document.querySelectorAll('#side .on').forEach(b=>b.classList.remove('on'))};
 $('#side .top').onclick=tg;$('#side .top').onkeydown=e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();tg()}};
 const T={home:'Dashboard',users:'Users',access:'Access Levels',members:'Members',sdep:'Deposits / Withdrawals',sacc:'Member Accounts',audit:'System Auditor',ledger:'Ledger',liquidity:'Liquidity — Portfolio at Risk (PAR)',reports:'Reports',lreq:'Loan Requests',lapp:'Loan Approval',lsec:'Loans Section'};
-function go(v){if(!can(v))v='home';menuVis();document.body.classList.remove('blank');$('#vt').textContent=T[v];document.querySelectorAll('#side [data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v==v));
+function go(v){if(!can(v))v='home';curV=v;menuVis();document.body.classList.remove('blank');$('#vt').textContent=T[v];document.querySelectorAll('#side [data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v==v));
  if(v=='home'){$('#cfg').classList.add('show');}if(v=='sdep'||v=='sacc')$('#svm').classList.add('show');if(v=='reports'||v=='regrep')$('#rpm').classList.add('show');if(v=='ledger'||v=='liquidity')$('#pfm').classList.add('show');
  R[v]();}
 const tbl=(h,rows,n=[])=>`<div class="tw"><table><tr>${h.map((x,i)=>`<th class="${n.includes(i)?'n':''}">${x}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map((x,i)=>`<td class="${n.includes(i)?'n':''}">${x}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${h.length}">No records yet.</td></tr>`}</table></div>`;
+
+/* ---------- Admin-only corrections of wrongful entries (the server enforces this too) ---------- */
+const askForm=(title,fields,okText,onOk,intro)=>{
+ let d=document.getElementById('edmodal');if(d)d.remove();
+ d=document.createElement('dialog');d.id='edmodal';d.setAttribute('aria-labelledby','edt');
+ const ctl=f=>f.type=='select'?`<select id="ed_${f.k}">${f.options.map(o=>`<option value="${esc(o[0])}"${String(o[0])==String(f.value)?' selected':''}>${esc(o[1])}</option>`).join('')}</select>`:f.type=='textarea'?`<textarea id="ed_${f.k}" rows="2">${esc(f.value||'')}</textarea>`:`<input id="ed_${f.k}" type="${f.type||'text'}" value="${esc(f.value??'')}" ${f.attr||''}>`;
+ d.innerHTML=`<div class="modal-card"><h2 id="edt">${esc(title)}</h2>${intro?`<p class="note" style="margin-bottom:.8rem">${esc(intro)}</p>`:''}<form novalidate><div class="grid">${fields.map(f=>`<div class="${f.full?'full':''}"><label for="ed_${f.k}">${esc(f.label)}</label>${ctl(f)}</div>`).join('')}</div><div class="msg err" id="edm" role="alert" style="margin:.6rem 0"></div><button class="btn" type="submit">${esc(okText)}</button> <button class="btn alt2" type="button" id="edx">Cancel</button></form></div>`;
+ document.body.appendChild(d);
+ const close=()=>{try{d.close()}catch(e){}d.remove()};
+ d.querySelector('form').onsubmit=e=>{e.preventDefault();const v={};fields.forEach(f=>v[f.k]=String(d.querySelector('#ed_'+f.k).value).trim());const err=onOk(v);if(err){d.querySelector('#edm').textContent=err;return}close()};
+ d.querySelector('#edx').onclick=close;d.addEventListener('cancel',e=>{e.preventDefault();close()});d.showModal()};
+const WHY={k:'why',label:'Reason for the correction (required — recorded in the activity log)',type:'textarea',full:1};
+const chg=(o,n,keys)=>keys.filter(k=>String(o[k]??'')!==String(n[k]??'')).map(k=>k+': '+(o[k]??'—')+' → '+(n[k]??'—')).join('; ')||'no field changed';
+const svd=t=>(t.w?'withdrawal':'deposit')+' UGX '+Math.round(t.amt).toLocaleString()+' '+t.acc+' '+String(t.date).slice(0,16);
+const svBal=(list,acc)=>list.filter(s=>s.acc==acc).reduce((t,s)=>t+(s.w?-s.amt:s.amt),0);
+const savEdit=i=>{const x=S.savings[i];if(!x||!isAdmin())return;
+ askForm('Correct '+(x.ref||'savings record'),[
+  {k:'acc',label:'Member (account)',type:'select',options:S.members.map(m=>[m.acc,m.acc+' — '+m.first+' '+m.last]),value:x.acc,full:1},
+  {k:'w',label:'Type',type:'select',options:[['d','Deposit'],['w','Withdrawal']],value:x.w?'w':'d'},
+  {k:'amt',label:'Amount (UGX)',type:'number',value:x.amt,attr:'min="1"'},
+  {k:'date',label:'Date & time',type:'datetime-local',value:String(x.date).slice(0,16)},
+  {k:'ch',label:'Channel',value:x.ch||''},{k:'slip',label:'Slip / receipt no.',value:x.slip||''},
+  {k:'rm',label:'Remarks',value:x.rm||'',full:1},WHY],'Save correction',v=>{
+   const A=num(v.amt),w=v.w=='w';if(!v.acc||A<=0||!v.date)return 'Choose a member, a positive amount and a date.';
+   if(v.why.length<5)return 'Give a reason (at least 5 characters).';
+   const rest=S.savings.filter((_,j)=>j!=i),nb=svBal(rest,v.acc)+(w?-A:A);
+   if(nb<0)return 'This would make the member\'s savings balance negative ('+fmt(nb)+').';
+   if(v.acc!=x.acc&&svBal(rest,x.acc)<0)return 'Moving this record would leave '+x.acc+' with a negative balance.';
+   const old={...x};Object.assign(x,{acc:v.acc,amt:A,date:v.date,w,ch:v.ch,slip:v.slip,rm:v.rm});
+   audit('Savings corrected',(x.ref||'record')+' — '+svd(old)+' → '+svd(x)+' · Reason: '+v.why);save();R.sdep()},
+  'Only the System Admin can correct a savings record. The change and your reason are written to the activity log.')};
+const savDel=i=>{const x=S.savings[i];if(!x||!isAdmin())return;
+ askForm('Delete '+(x.ref||'savings record'),[WHY],'Delete record',v=>{
+  if(v.why.length<5)return 'Give a reason (at least 5 characters).';
+  const rest=S.savings.filter((_,j)=>j!=i);if(svBal(rest,x.acc)<0)return 'Deleting this record would make the savings balance of '+x.acc+' negative. Correct the later withdrawals first.';
+  S.savings.splice(i,1);audit('Savings deleted',(x.ref||'record')+' — '+svd(x)+' · Reason: '+v.why);save();R.sdep()},
+  'This permanently removes '+svd(x)+'. The deletion and your reason are written to the activity log.')};
+const reqEdit=(id,again)=>{const q=S.reqs.find(x=>x.id==id);if(!q||!isAdmin()||!['Pending','On Hold'].includes(q.status))return;
+ askForm('Correct loan request '+id,[
+  {k:'date',label:'Date',type:'date',value:q.date},{k:'name',label:'Applicant name',value:q.name},{k:'tel',label:'Telephone',value:q.tel},
+  {k:'cat',label:'Loan category',type:'select',options:Object.keys(CATS).map(c=>[c,c]),value:q.cat},
+  {k:'term',label:'Term (months)',type:'number',value:q.term,attr:'min="1" max="60"'},{k:'amt',label:'Amount (UGX)',type:'number',value:q.amt,attr:'min="1"'},
+  {k:'rate',label:'Interest rate (% per month)',type:'number',value:q.rate,attr:'min="0.01" max="30" step="0.01"'},WHY],'Save correction',v=>{
+   const A=num(v.amt),T=Math.round(num(v.term)),RT=+num(v.rate).toFixed(2);
+   if(!v.name||!v.tel||!v.date)return 'Name, telephone and date are required.';if(A<=0)return 'Enter the amount to borrow.';if(T<1||T>60)return 'Loan term must be 1–60 months.';if(RT<=0||RT>30)return 'Rate must be between 0.01 and 30 % per month.';
+   if(v.why.length<5)return 'Give a reason (at least 5 characters).';
+   const old={...q};Object.assign(q,{date:v.date,name:v.name,tel:v.tel,cat:v.cat,term:T,amt:A,rate:RT});
+   audit('Loan request corrected',id+' — '+chg(old,q,['date','name','tel','cat','term','amt','rate'])+' · Reason: '+v.why);save();again()},
+  'Only the System Admin can correct a loan request, and only before it is decided.')};
+const reqDel=(id,again)=>{const q=S.reqs.find(x=>x.id==id);if(!q||!isAdmin()||q.status=='Approved')return;
+ askForm('Delete loan request '+id,[WHY],'Delete request',v=>{if(v.why.length<5)return 'Give a reason (at least 5 characters).';
+  S.reqs=S.reqs.filter(x=>x.id!=id);audit('Loan request deleted',id+' — '+q.name+', UGX '+Math.round(q.amt).toLocaleString()+' · Reason: '+v.why);save();again()},
+  'This permanently removes '+id+' ('+q.name+', '+fmt(q.amt)+').')};
+const bindReqAdmin=again=>{V.querySelectorAll('[data-qe]').forEach(b=>b.onclick=()=>reqEdit(b.dataset.qe,again));V.querySelectorAll('[data-qx]').forEach(b=>b.onclick=()=>reqDel(b.dataset.qx,again))};
+const reqBtns=q=>isAdmin()&&['Pending','On Hold'].includes(q.status)?`<button class="btn alt2 sm" data-qe="${q.id}">Edit</button> <button class="btn alt2 sm" style="color:#D62828;border-color:#D62828" data-qx="${q.id}">Delete</button>`:'';
 const say=(t,err)=>{const m=$('#msg');if(m){m.className='msg'+(err?' err':'');m.textContent=t}};
 // loans
+const nextLn=()=>'LN-'+String(S.loans.reduce((m,l)=>Math.max(m,parseInt(String(l.ref||'').slice(3))||0),0)+1).padStart(4,'0');
 const sbal=l=>l.amt*(1+l.rate/100); // starting loan balance = principal + set monthly interest
 function bal(l,to=new Date()){const r=l.rate/100,d=new Date(l.date),rp=(l.reps||[]).map(x=>[new Date(x.date),x.amt]);let b=sbal(l),k=0,prev=new Date(+d-1);
  while(true){const nx=new Date(d.getFullYear(),d.getMonth()+k+1,d.getDate());if(nx>to)break;const p=rp.filter(x=>x[0]>prev&&x[0]<=nx).reduce((a,x)=>a+x[1],0);b=Math.max(0,b-p)*(1+r);prev=nx;k++}
@@ -394,7 +457,7 @@ users(){V.innerHTML=`<div class="card"><h3>Create system user</h3><div class="ro
 <div class="card"><h3>System users</h3>${tbl(['Name','Initials','Login handle','Role',''],S.users.map((u,i)=>[esc(u.name),ini(u),esc(u.email),`<span class="tag">${u.role}</span>`,`<button class="btn alt2" style="margin:0 .3rem 0 0;padding:.3rem .8rem" data-r="${i}">Reset</button>`+(i?`<button class="btn alt2" style="margin:0;padding:.3rem .8rem" data-d="${i}">Remove</button>`:'')]))}</div>
 <div class="card"><h3>SACCO members (account holders — non-system users)</h3>${tbl(['Account','Name','Telephone','Role'],S.members.map(m=>[m.acc,esc(m.first+' '+m.last),esc(m.tel),'<span class="tag">Member</span>']))}<button class="btn" onclick="document.querySelector('[data-v=members]').click()">Add / edit members</button></div>
 <div class="card"><h3>Non-members (borrowers without accounts — no account number)</h3><div class="row"><div><label>Full name</label><input id="nn"></div><div><label>Telephone</label><input id="nt" type="tel"></div><div><label>NIN (optional)</label><input id="nx"></div></div><button class="btn" id="na">Add non-member</button>${tbl(['Name','Telephone','NIN'],S.non.map(n=>[`<i>${esc(n.name)}</i>`,esc(n.tel),esc(n.nin)]))}</div>`;
- $('#na').onclick=()=>{if(!$('#nn').value.trim())return say('Name is required.',1);S.non.push({id:Date.now().toString(36),name:$('#nn').value.trim(),tel:$('#nt').value.trim(),nin:$('#nx').value.trim()});audit('Non-member added','Added non-member borrower '+$('#nn').value.trim());save();R.users();say('Non-member added.')};
+ $('#na').onclick=()=>{if(!LA.lreq.includes(cu.role))return say('You do not have permission to add non-member borrowers.',1);if(!$('#nn').value.trim())return say('Name is required.',1);S.non.push({id:Date.now().toString(36),name:$('#nn').value.trim(),tel:$('#nt').value.trim(),nin:$('#nx').value.trim()});audit('Non-member added','Added non-member borrower '+$('#nn').value.trim());save();R.users();say('Non-member added.')};
  const DOM='@elitesacco.co.ug',hnd=s=>String(s||'').trim().toLowerCase().replace(DOM,'').replace(/\s+/g,'.'),okH=h=>/^[a-z0-9][a-z0-9._-]*$/.test(h),taken=(e,ex)=>S.users.some((u,i)=>i!=ex&&u.email.toLowerCase()==e);
  const m2=(t,e)=>{const m=$('#msg2');m.className='msg'+(e?' err':'');m.textContent=t};
  if(!isAdmin()){['#ua','#rb'].forEach(i=>{const b=$(i);b.disabled=true;b.style.opacity=.5});say('Only the System Admin can create users or reset credentials.',1)}
@@ -415,25 +478,30 @@ users(){V.innerHTML=`<div class="card"><h3>Create system user</h3><div class="ro
  $('#rb').onclick=doReset;
  V.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{$('#rs').value=b.dataset.r;$('#rs').onchange();$('#rp1').focus();$('#rs').scrollIntoView({behavior:'smooth',block:'center'})});
  V.querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{if(!isAdmin())return say('Only the System Admin can remove users.',1);const ru=S.users[b.dataset.d];if(!ru)return;if(!confirm('Remove '+ru.name+'?'))return;const rd=await api('/api/users/'+ru.id,{method:'DELETE'});if(!rd.ok)return say(rd.data.error||'Could not remove the user.',1);S.users=rd.data.users;audit('User removed','Removed system user '+(ru?ru.name+' ('+ru.email+')':''));save();R.users()})},
-access(){V.innerHTML=`<div class="card"><h3>Tick the permissions each role holds</h3>${tbl(['Permission',...ROLES],PERMS.map((p,j)=>[p,...ROLES.map(r=>`<input type="checkbox" data-r="${r}" data-j="${j}" ${S.roles[r][j]?'checked':''} ${r=='Admin'?'disabled':''}>`)]))}<button class="btn" id="sr">Save access levels</button><button class="btn alt2" id="rr">Reset defaults</button><div id="msg" class="msg"></div></div>`;
- $('#sr').onclick=()=>{V.querySelectorAll('[data-r]').forEach(c=>S.roles[c.dataset.r][c.dataset.j]=c.checked);audit('Access levels changed','Updated role permissions');save();say('Access levels saved.')};$('#rr').onclick=()=>{S.roles=dflt();audit('Access levels reset','Restored default role permissions');save();R.access()}},
+access(){V.innerHTML=`<div class="card"><h3>Tick the permissions each role holds</h3>${tbl(['Permission',...ROLES],PERMS.map((p,j)=>[p,...ROLES.map(r=>`<input type="checkbox" data-r="${r}" data-j="${j}" ${S.roles[r][j]&&(r=='Admin'||j!=4)?'checked':''} ${r=='Admin'||j==4||!isAdmin()?'disabled':''}>`)]))}<p class="note">Creating and removing system users is reserved to the System Admin and cannot be delegated. Editing or deleting existing records (members, loan requests, loans, repayments, deposits, withdrawals) is always System Admin only.</p><button class="btn" id="sr"${isAdmin()?'':' disabled'}>Save access levels</button><button class="btn alt2" id="rr"${isAdmin()?'':' disabled'}>Reset defaults</button><div id="msg" class="msg"></div></div>`;
+ $('#sr').onclick=()=>{if(!isAdmin())return say('Only the System Admin can change access levels.',1);V.querySelectorAll('[data-r]').forEach(c=>S.roles[c.dataset.r][c.dataset.j]=c.checked);audit('Access levels changed','Updated role permissions');save();say('Access levels saved.')};$('#rr').onclick=()=>{if(!isAdmin())return say('Only the System Admin can change access levels.',1);S.roles=dflt();audit('Access levels reset','Restored default role permissions');save();R.access()}},
 members(){V.innerHTML=`<div class="card"><h3 id="mh">Add member</h3><div class="row"><div><label>First name</label><input id="mf"></div><div><label>Last name</label><input id="ml"></div><div><label>Date of birth</label><input id="md" type="date"></div><div><label>Gender</label><select id="mg"><option value="F">Female (F)</option><option value="M">Male (M)</option></select></div><div><label>Address</label><input id="ma"></div><div><label>National ID No. (NIN)</label><input id="mn" maxlength="14"></div><div><label>Telephone</label><input id="mt" type="tel"></div><div><label>Email (optional)</label><input id="me" type="email"></div></div>
 <label>Passport photo</label><div style="display:flex;gap:1rem;align-items:center"><div class="photo" id="ph">No photo</div><input id="pf" type="file" accept="image/*" style="max-width:300px"></div>
 <p style="margin-top:.8rem">Account number: <b id="an"></b></p><button class="btn" id="ms">Save member</button><button class="btn alt2" id="mc">Clear</button><div id="msg" class="msg"></div></div>
-<div class="card"><h3>Members</h3>${tbl(['Photo','Account','Name','DOB','NIN','Telephone','Address',''],S.members.map(m=>[`<div class="photo" style="width:36px;height:44px;background-image:url(${m.photo||''})"></div>`,m.acc,esc(m.first+' '+m.last),m.dob,esc(m.nin),esc(m.tel),esc(m.addr),`<button class="btn alt2" style="margin:0;padding:.3rem .8rem" data-e="${esc(m.acc)}">Edit</button>`]))}</div>`;
+<div class="card"><h3>Members</h3>${tbl(['Photo','Account','Name','DOB','NIN','Telephone','Address',''],S.members.map(m=>[`<div class="photo" style="width:36px;height:44px;background-image:url(${m.photo||''})"></div>`,m.acc,esc(m.first+' '+m.last),m.dob,esc(m.nin),esc(m.tel),esc(m.addr),isAdmin()?`<button class="btn alt2" style="margin:0;padding:.3rem .8rem" data-e="${esc(m.acc)}">Edit</button>`:'']))}${isAdmin()?'':'<p class="note">Existing member details can only be corrected by the System Admin.</p>'}</div>`;
  let ed=null,photo='';const upd=()=>{$('#an').textContent=ed?ed.acc:`ES-${$('#mg').value} ${String(S.seq+1).padStart(6,'0')}`};upd();$('#mg').onchange=upd;
  $('#pf').onchange=e=>{const fl=e.target.files[0];if(!fl)return;const r=new FileReader();r.onload=()=>{photo=r.result;$('#ph').style.backgroundImage=`url(${photo})`;$('#ph').textContent=''};r.readAsDataURL(fl)};
  $('#mc').onclick=R.members;
+ if(!perm(5)){['mf','ml','md','mg','ma','mn','mt','me','pf','ms','mc'].forEach(i=>{const e=$('#'+i);if(e)e.disabled=true});say('You do not have permission to create member accounts. Ask the System Admin.',1)}
  V.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{ed=mem(b.dataset.e);$('#mh').textContent='Edit member';$('#mf').value=ed.first;$('#ml').value=ed.last;$('#md').value=ed.dob;$('#mg').value=ed.acc[3];$('#mg').disabled=true;$('#ma').value=ed.addr;$('#mn').value=ed.nin;$('#mt').value=ed.tel;$('#me').value=ed.email||'';photo=ed.photo||'';if(photo){$('#ph').style.backgroundImage=`url(${photo})`;$('#ph').textContent=''}upd();scrollTo(0,0)});
- $('#ms').onclick=()=>{const v=id=>$(id).value.trim();if(!v('#mf')||!v('#ml')||!v('#md')||!v('#ma')||!v('#mn')||!v('#mt'))return say('Please fill in all required fields.',1);
+ $('#ms').onclick=()=>{if(ed?!isAdmin():!perm(5))return say('You do not have permission to do this.',1);const v=id=>$(id).value.trim();if(!v('#mf')||!v('#ml')||!v('#md')||!v('#ma')||!v('#mn')||!v('#mt'))return say('Please fill in all required fields.',1);
   const o={first:v('#mf'),last:v('#ml'),dob:v('#md'),addr:v('#ma'),nin:v('#mn').toUpperCase(),tel:v('#mt'),email:v('#me'),photo};
   if(ed)Object.assign(ed,o);else{S.seq++;S.members.push({acc:`ES-${$('#mg').value} ${String(S.seq).padStart(6,'0')}`,...o})}save();const a=ed?ed.acc:S.members.at(-1).acc;audit(ed?'Member updated':'Member created',(ed?'Updated':'Registered')+' member '+a+' — '+o.first+' '+o.last);R.members();say('Saved. Account number: '+a)}},
 sdep(){const ms=[...Array(12)].map((_,i)=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-11+i);return d});const key=d=>d.getFullYear()+'-'+d.getMonth();
  const now=new Date(),loc=new Date(now-now.getTimezoneOffset()*6e4).toISOString().slice(0,16),canRec=!!(S.roles[cu.role]&&S.roles[cu.role][1]);
- const recent=[...S.savings].sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,25);
  V.innerHTML=`<div class="card"><h3>Record a member's deposit or withdrawal request</h3>${canRec?`<div class="row"><div><label>Member (account)</label><select id="sa"><option value="">— select member —</option>${mopts()}</select></div><div><label>Request type</label><select id="sk"><option value="d">Deposit</option><option value="w">Withdrawal</option></select></div><div><label>Amount (UGX)</label><input id="sm" type="number" min="1"></div><div><label>Date & time</label><input id="sd" type="datetime-local" value="${loc}"></div><div><label>Channel</label><select id="sc"><option>Counter / Cash</option><option>Mobile money</option><option>Bank transfer</option><option>Salary deduction</option><option>Agent</option></select></div><div><label>Slip / receipt / reference no.</label><input id="sr"></div><div><label>Remarks</label><input id="srm"></div></div><p class="note" id="sbal">Select a member to see their current savings balance.</p><button class="btn" id="ss">Save deposit</button>`:'<p class="note">You do not have permission to record savings transactions.</p>'}<div id="msg" class="msg"></div>${canRec?`<label>Upload past savings (.xlsx, .xls or .csv — columns: account, date, amount, type, channel, slip no., remarks)</label><input type="file" id="su" accept=".csv,.xls,.xlsx"><div class="noprint"><button class="btn alt2" id="st1" type="button">Download import template (Excel)</button><button class="btn alt2" id="st2" type="button">Download import template (CSV)</button></div><p class="note">Type is <b>Deposit</b> or <b>Withdrawal</b>. Date format: YYYY-MM-DD (optionally with time, e.g. 2026-03-15 09:30). Account must match an existing member account number.</p>`:''}</div>
-<div class="card"><h3>Recent transactions</h3>${tbl(['Ref','Date','Account','Member','Type','Amount','Channel','Slip no.','Remarks','Officer'],recent.map(x=>{const m=mem(x.acc);return [esc(x.ref||'—'),dd(x.date),esc(x.acc),esc(m?m.first+' '+m.last:''),x.w?'Withdrawal':'Deposit',Math.round(x.amt).toLocaleString(),esc(x.ch||''),esc(x.slip||''),esc(x.rm||''),esc(x.ini||'')]}),[5])}</div>
+<div class="card"><h3>Recent transactions</h3><div class="noprint"><label>Find a transaction</label><input id="sq" placeholder="Reference, account, member name or slip no." value="${esc(sFilter)}"></div><div id="srec"></div></div>
 <div class="card"><h3>Member savings by month</h3>${tbl(['Account','Member',...ms.map(d=>d.toLocaleString('en',{month:'short',year:'2-digit'})),'Total'],S.members.map(m=>{const t={};S.savings.filter(s=>s.acc==m.acc).forEach(s=>{const k=key(new Date(s.date));t[k]=(t[k]||0)+(s.w?-s.amt:s.amt)});return [m.acc,esc(m.first+' '+m.last),...ms.map(d=>(t[key(d)]||0).toLocaleString()),`<b>${sv(m.acc).toLocaleString()}</b>`]}),[...Array(13)].map((_,i)=>i+2))}</div>`;
+ const drawRec=()=>{const q=sFilter.trim().toLowerCase(),adm=isAdmin();
+  const rows=S.savings.map((x,i)=>({x,i,m:mem(x.acc)})).filter(o=>!q||[o.x.ref,o.x.acc,o.x.slip,o.m&&o.m.first,o.m&&o.m.last].join(' ').toLowerCase().includes(q)).sort((a,b)=>new Date(b.x.date)-new Date(a.x.date)).slice(0,q?200:25);
+  $('#srec').innerHTML=tbl(['Ref','Date','Account','Member','Type','Amount','Channel','Slip no.','Remarks','Officer',...(adm?['']:[])],rows.map(o=>{const x=o.x,m=o.m;return [esc(x.ref||'—'),dd(x.date),esc(x.acc),esc(m?m.first+' '+m.last:''),x.w?'Withdrawal':'Deposit',Math.round(x.amt).toLocaleString(),esc(x.ch||''),esc(x.slip||''),esc(x.rm||''),esc(x.ini||''),...(adm?[`<button class="btn alt2 sm" data-se="${o.i}">Edit</button> <button class="btn alt2 sm" style="color:#D62828;border-color:#D62828" data-sx="${o.i}">Delete</button>`]:[])]}),[5])+(q?'':'<p class="note">Showing the 25 most recent. Use the search box to find older transactions.</p>')+(adm?'':'<p class="note">Wrongful entries can only be corrected by the System Admin.</p>');
+  V.querySelectorAll('[data-se]').forEach(b=>b.onclick=()=>savEdit(+b.dataset.se));V.querySelectorAll('[data-sx]').forEach(b=>b.onclick=()=>savDel(+b.dataset.sx))};
+ $('#sq').oninput=e=>{sFilter=e.target.value;drawRec()};drawRec();
  if(canRec){
   const bl=()=>{const a=$('#sa').value;$('#sbal').textContent=a?'Current savings balance: '+fmt(sv(a)):'Select a member to see their current savings balance.'};
   $('#sa').onchange=bl;$('#sk').onchange=()=>{$('#ss').textContent='Save '+($('#sk').value=='w'?'withdrawal':'deposit')};
@@ -477,8 +545,8 @@ liquidity(){const now=new Date();now.setHours(0,0,0,0);
 <div class="card"><h3>Portfolio at Risk (PAR)</h3><p style="font-size:.88rem;margin-bottom:.6rem">PAR = outstanding balance of loans past their due date by the stated number of days ÷ total outstanding loan balance. Due date = disbursement date + loan term.</p>${bars}</div>
 <div class="card"><h3>Ageing of outstanding loans</h3>${tbl(['Bucket','Loans','Outstanding balance','% of portfolio'],bt,[1,2,3])}${noterm?`<p style="margin-top:.6rem;font-size:.85rem">${noterm} active loan(s) have no term/due date recorded and are excluded from the ageing.</p>`:''}</div>
 <div class="card"><h3>Overdue loans</h3>${tbl(['Ref','Account','Borrower','Due date','Days overdue','Balance','PAR bucket'],od.map(r=>[lref(r.l,r.i),esc(r.w.acc),nmv(r.w),fmtD(r.due),r.days,Math.round(r.b).toLocaleString(),`<span style="color:${col[r.k]};font-weight:700">${r.days>=90?'90+':r.days>=60?'60':r.days>=30?'30':'<30'}</span>`]),[4,5])}</div>`},
-reports(){V.innerHTML=`<div class="card noprint"><h3>Generate report</h3><div class="row"><div><label>Period</label><select id="rp"><option value="7">Weekly (last 7 days)</option><option value="30" selected>Monthly (last 30 days)</option><option value="365">Annual (last 12 months)</option></select></div></div><button class="btn" id="rg">Generate</button><button class="btn alt2" id="rx">Export CSV</button><button class="btn alt2" id="rpf">Print / Save PDF</button></div><div id="rep"></div>`;
- let rows=[];const gen=()=>{const D=+$('#rp').value,nb=D==7?7:D==30?6:12,span=D/nb,end=new Date(),st=new Date(end-D*864e5),name=D==7?'Weekly':D==30?'Monthly':'Annual';
+reports(){V.innerHTML=`<div class="card noprint"><h3>Generate report</h3><div class="row"><div><label>Period</label><select id="rp">${[[7,'Weekly (last 7 days)',6],[30,'Monthly (last 30 days)',7],[365,'Annual (last 12 months)',8]].filter(o=>perm(o[2])).map((o,i,a)=>`<option value="${o[0]}"${(o[0]==30||a.length==1)?' selected':''}>${o[1]}</option>`).join('')}</select>${[6,7,8].some(perm)?'':'<p class="note">Your role has no report permissions. Ask the System Admin.</p>'}</div></div><button class="btn" id="rg">Generate</button><button class="btn alt2" id="rx">Export CSV</button><button class="btn alt2" id="rpf">Print / Save PDF</button></div><div id="rep"></div>`;
+ let rows=[];const gen=()=>{if(!$('#rp').value)return;const D=+$('#rp').value,nb=D==7?7:D==30?6:12,span=D/nb,end=new Date(),st=new Date(end-D*864e5),name=D==7?'Weekly':D==30?'Monthly':'Annual';
   const inR=d=>{d=new Date(d);return d>st&&d<=end},b=[...Array(nb)].map((_,i)=>({l:iso(new Date(+st+i*span*864e5)).slice(D==365?2:5),s:0,ln:0,r:0}));
   const idx=d=>Math.min(nb-1,Math.floor((new Date(d)-st)/864e5/span));
   S.savings.filter(s=>inR(s.date)&&!s.w).forEach(s=>b[idx(s.date)].s+=s.amt);S.loans.forEach(l=>{if(inR(l.date))b[idx(l.date)].ln+=l.amt;l.reps.forEach(r=>inR(r.date)&&(b[idx(r.date)].r+=r.amt))});
@@ -500,8 +568,9 @@ const NONMEM_EXTRA=1;                       // extra % per month charged to non-
 const termAdj=t=>t<=6?0:t<=12?.25:.5;       // extra % per month for longer terms
 const calcRate=(cat,term,member)=>{const b=CATS[cat]??3,t=termAdj(+term||0),n=member?0:NONMEM_EXTRA;return{b,t,n,r:+(b+t+n).toFixed(2)}};
 const LA={lreq:['Admin','Credit Officer','Credit Supervisor'],lapp:['Admin']};LA.lsec=LA.lreq;LA.audit=['Admin','Treasurer'];
-const can=v=>!LA[v]||LA[v].includes(cu.role);
-const menuVis=()=>{let any=0;document.querySelectorAll('#lnm [data-v]').forEach(b=>{const ok=can(b.dataset.v);b.style.display=ok?'':'none';if(ok)any=1});$('#lnmBtn').style.display=any?'':'none';if(!any)$('#lnm').classList.remove('show');const au=document.querySelector('#side [data-v="audit"]');if(au)au.style.display=can('audit')?'':'none';const ra=document.querySelector('#side [data-v="regrep"]');if(ra)ra.style.display=can('regrep')?'':'none'};
+LA.users=['Admin'];LA.access=['Admin'];
+const can=v=>v=='lapp'?perm(0):(!LA[v]||LA[v].includes(cu.role));
+const menuVis=()=>{let any=0;document.querySelectorAll('#lnm [data-v]').forEach(b=>{const ok=can(b.dataset.v);b.style.display=ok?'':'none';if(ok)any=1});$('#lnmBtn').style.display=any?'':'none';if(!any)$('#lnm').classList.remove('show');document.querySelectorAll('#side [data-v]').forEach(b=>{if(LA[b.dataset.v])b.style.display=can(b.dataset.v)?'':'none'});const cb=document.querySelector('#side [data-sub="cfg"]');if(cb)cb.style.display=isAdmin()?'':'none'};
 const p2=n=>String(n).padStart(2,'0'),fmtD=d=>`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`,today=()=>fmtD(new Date());
 const addM=(d,n)=>{d=new Date(d);return new Date(d.getFullYear(),d.getMonth()+n,d.getDate())};
 const paid=l=>(l.reps||[]).reduce((t,x)=>t+x.amt,0);
@@ -540,7 +609,7 @@ function importRows(rows){let ok=0,dup=0,bad=0,unk=0;
   const tel=gv(o,'tel'),nid=m?undefined:findNon(nm,tel,'').id,key=m?m.acc:nid;
   if(S.loans.some(x=>(x.acc||x.nid)==key&&x.date==date&&x.amt==A)){dup++;return}
   const cr=gv(o,'cat'),cat=Object.keys(CATS).find(c=>c.toLowerCase()==cr.toLowerCase()||c.toLowerCase().startsWith(cr.toLowerCase())&&cr)||cr||'Normal Loan',term=Math.round(num(gv(o,'term')))||0;
-  const rt=num(gv(o,'rate')),l={ref:'LN-'+String(S.loans.length+1).padStart(4,'0'),acc:m?m.acc:'',nid,amt:A,rate:rt>0?rt:calcRate(cat,term,!!m).r,date,cat,term,tel:tel||(m?m.tel:''),reps:[],ini:me(),imported:true};
+  const rt=num(gv(o,'rate')),l={ref:nextLn(),acc:m?m.acc:'',nid,amt:A,rate:rt>0?rt:calcRate(cat,term,!!m).r,date,cat,term,tel:tel||(m?m.tel:''),reps:[],ini:me(),imported:true};
   const st=gv(o,'st').toLowerCase(),bs=gv(o,'bal'),pdAmt=num(gv(o,'paid'));
   if(/clear|closed|settled|fully/.test(st)||(bs!==''&&num(bs)<.5&&/cleared/.test(st))){let d=pd(gv(o,'clr'))||today();if(d<date)d=date;const b=bal(l,new Date(d)).b;if(b>=.5)l.reps.push({date:d,amt:Math.ceil(b),type:'Imported settlement',ini:me()})}
   else if(bs!==''){const diff=bal(l).b-num(bs);if(diff>=.5)l.reps.push({date:today(),amt:Math.round(diff),type:'Imported payments',ini:me()})}
@@ -635,30 +704,31 @@ lreq(){
  <div><label>Amount to borrow (UGX)</label><input id="qam" type="number" min="1000" step="1000"></div>
  <div><label>Interest rate (% per month)</label><input id="qr" type="number" min="0.01" max="30" step="0.01" placeholder="e.g. 3"></div></div>
  <p class="note" id="qrn"></p><button class="btn" id="qs">Submit loan request</button><button class="btn alt2" id="qx2">Clear</button><div id="msg" class="msg"></div></div>
- <div class="card"><h3>Loan requests</h3>${tbl(['Ref','Date','Applicant','Type','Category','Term','Amount','Rate %/mo','Requested by','Status','Remark'],[...S.reqs].reverse().map(q=>[q.id,q.date,q.type=='m'?esc(q.name):`<i>${esc(q.name)}</i>`,q.type=='m'?'Member':'Non-member',esc(q.cat),q.term+' mo',Math.round(q.amt).toLocaleString(),q.rate,esc(q.by),bd(q.status),esc(q.remark||'')]),[6,7])}</div>`;
- const mb=()=>$('#qt').value=='m',rate=()=>{const c=calcRate($('#qc').value,$('#ql').value,mb());if(!$('#qr').dataset.m)$('#qr').value=c.r.toFixed(2);$('#qrn').textContent='Suggested rate: '+c.r.toFixed(2)+'% per month (base '+c.b+'% + term '+c.t+'%'+(c.n?' + non-member '+c.n+'%':'')+'). Edit the rate if needed — the rate you enter is the one applied, compounded monthly on the outstanding balance.'};
+ <div class="card"><h3>Loan requests</h3>${tbl(['Ref','Date','Applicant','Type','Category','Term','Amount','Rate %/mo','Requested by','Status','Remark',...(isAdmin()?['']:[])],[...S.reqs].reverse().map(q=>[q.id,q.date,q.type=='m'?esc(q.name):`<i>${esc(q.name)}</i>`,q.type=='m'?'Member':'Non-member',esc(q.cat),q.term+' mo',Math.round(q.amt).toLocaleString(),q.rate,esc(q.by),bd(q.status),esc(q.remark||''),...(isAdmin()?[reqBtns(q)]:[])]),[6,7])}</div>`;
+ const mb=()=>$('#qt').value=='m',rate=()=>{const c=calcRate($('#qc').value,$('#ql').value,mb());if(!$('#qr').dataset.m)$('#qr').value=c.r.toFixed(2);$('#qrn').textContent='Suggested rate: '+c.r.toFixed(2)+'% per month (base '+c.b+'% + term '+c.t+'%'+(c.n?' + non-member '+c.n+'%':'')+(perm(3)?'). Edit the rate if needed — the rate you enter is the one applied, compounded monthly on the outstanding balance.':'). The rate is fixed by policy; only users with the Set interest rates permission can change it.')};
  const mode=()=>{const m=mb();delete $('#qr').dataset.m;$('#qmw').style.display=m?'':'none';$('#qxw').style.display=m?'none':'';$('#qn').readOnly=m;['qm','qn','qp','qe','qad','qx'].forEach(i=>$('#'+i).value='');rate()};
  $('#qt').onchange=mode;$('#qc').onchange=$('#ql').oninput=rate;$('#qr').oninput=()=>{$('#qr').dataset.m=1};
  $('#qm').onchange=()=>{const m=mem($('#qm').value);$('#qn').value=m?m.first+' '+m.last:'';$('#qp').value=m?m.tel:'';$('#qe').value=m?m.email||'':'';$('#qad').value=m?m.addr||'':''};
- $('#qx2').onclick=R.lreq;rate();
+ bindReqAdmin(R.lreq);$('#qx2').onclick=R.lreq;if(!perm(3))$('#qr').readOnly=true;rate();
  $('#qs').onclick=()=>{const m=mb(),nm=$('#qn').value.trim(),tel=$('#qp').value.trim(),A=num($('#qam').value),T=Math.round(num($('#ql').value));
   if(m&&!$('#qm').value)return say('Select a member.',1);if(!nm)return say('Applicant name is required.',1);if(!tel)return say('Contact telephone is required.',1);
   if(!$('#qd').value)return say('Choose the date.',1);if(A<=0)return say('Enter the amount to borrow.',1);if(T<1||T>60)return say('Loan term must be 1–60 months.',1);const RT=+num($('#qr').value).toFixed(2);if(RT<=0||RT>30)return say('Enter an interest rate between 0.01 and 30 % per month.',1);
   let nid;if(!m){nid=findNon(nm,tel,$('#qx').value.trim()).id}
   S.lseq=(S.lseq||0)+1;const id='LR-'+String(S.lseq).padStart(4,'0');
   S.reqs.push({id,date:$('#qd').value,type:m?'m':'n',acc:m?$('#qm').value:'',nid,name:nm,tel,email:$('#qe').value.trim(),addr:$('#qad').value.trim(),cat:$('#qc').value,term:T,amt:A,rate:RT,status:'Pending',by:cu.name,byIni:me()});
-  audit('Loan request submitted',id+' — '+nm+', '+$('#qc').value+', UGX '+Math.round(A).toLocaleString()+', '+RT+'% per month, '+T+' months');save();R.lreq();say('Request '+id+' submitted for Admin approval.')}},
+  audit('Loan request submitted',id+' — '+nm+', '+$('#qc').value+', UGX '+Math.round(A).toLocaleString()+', '+RT+'% per month, '+T+' months');save();R.lreq();say('Request '+id+' submitted for approval.')}},
 
 lapp(){
  const pend=S.reqs.filter(q=>q.status=='Pending'||q.status=='On Hold'),done=S.reqs.filter(q=>q.status=='Approved'||q.status=='Rejected');
  const info=q=>{if(q.type!='m')return'—';const lb=S.loans.filter(l=>l.acc==q.acc).reduce((t,l)=>t+bal(l).b,0);return`Savings ${fmt(sv(q.acc))}<br>Loans ${fmt(lb)}`};
- V.innerHTML=`<div class="card"><h3>Awaiting decision</h3><div id="msg" class="msg"></div>${tbl(['Ref','Date','Applicant','Contact','Category','Term','Amount','Rate %/mo','Member standing','Requested by','Status','Remark (required for Reject / Hold)','Decision'],pend.map(q=>[q.id,q.date,q.type=='m'?esc(q.name):`<i>${esc(q.name)}</i> (non-member)`,esc(q.tel),esc(q.cat),q.term+' mo',Math.round(q.amt).toLocaleString(),q.rate,info(q),esc(q.by),bd(q.status),`<input data-rm="${q.id}" value="${esc(q.remark||'')}" style="min-width:170px">`,`<button class="btn sm" data-d="Approved" data-id="${q.id}">Approve</button> <button class="btn alt2 sm" data-d="On Hold" data-id="${q.id}">Hold</button> <button class="btn alt2 sm" style="color:#D62828;border-color:#D62828" data-d="Rejected" data-id="${q.id}">Reject</button>`]),[6,7])}</div>
+ V.innerHTML=`<div class="card"><h3>Awaiting decision</h3><div id="msg" class="msg"></div>${tbl(['Ref','Date','Applicant','Contact','Category','Term','Amount','Rate %/mo','Member standing','Requested by','Status','Remark (required for Reject / Hold)','Decision'],pend.map(q=>[q.id,q.date,q.type=='m'?esc(q.name):`<i>${esc(q.name)}</i> (non-member)`,esc(q.tel),esc(q.cat),q.term+' mo',Math.round(q.amt).toLocaleString(),q.rate,info(q),esc(q.by),bd(q.status),`<input data-rm="${q.id}" value="${esc(q.remark||'')}" style="min-width:170px">`,`<button class="btn sm" data-d="Approved" data-id="${q.id}">Approve</button> <button class="btn alt2 sm" data-d="On Hold" data-id="${q.id}">Hold</button> <button class="btn alt2 sm" style="color:#D62828;border-color:#D62828" data-d="Rejected" data-id="${q.id}">Reject</button>${isAdmin()?' '+reqBtns(q):''}`]),[6,7])}</div>
  <div class="card"><h3>Decision history</h3>${tbl(['Ref','Applicant','Category','Amount','Status','Decided by','Date','Remark'],[...done].reverse().map(q=>[q.id,esc(q.name),esc(q.cat),Math.round(q.amt).toLocaleString(),bd(q.status),esc(q.decBy||''),q.decOn||'',esc(q.remark||'')]),[3])}</div>`;
+ bindReqAdmin(R.lapp);
  V.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const q=S.reqs.find(x=>x.id==b.dataset.id),st=b.dataset.d,rm=V.querySelector(`[data-rm="${q.id}"]`).value.trim();
-  if(!isAdmin())return;if(!['Pending','On Hold'].includes(q.status))return;
+  if(!perm(0))return;if(!['Pending','On Hold'].includes(q.status))return;
   if(st!='Approved'&&!rm){const m=$('#msg');m.className='msg err';m.textContent='Add a remark before rejecting or holding '+q.id+'.';return}
   q.status=st;q.remark=rm;q.decBy=cu.name;q.decOn=today();
-  if(st=='Approved'){S.loans.push({ref:'LN-'+String(S.loans.length+1).padStart(4,'0'),req:q.id,acc:q.acc||'',nid:q.nid,amt:q.amt,rate:q.rate,date:today(),cat:q.cat,term:q.term,tel:q.tel,reps:[],ini:me()})}
+  if(st=='Approved'){S.loans.push({ref:nextLn(),req:q.id,acc:q.acc||'',nid:q.nid,amt:q.amt,rate:q.rate,date:today(),cat:q.cat,term:q.term,tel:q.tel,reps:[],ini:me()})}
   audit('Loan '+st.toLowerCase(),q.id+' — '+q.name+', UGX '+Math.round(q.amt).toLocaleString()+' at '+q.rate+'%/month'+(rm?' · Remark: '+rm:''));save();R.lapp();say(`${q.id} ${st=='Approved'?'approved — loan is now active in the Loans Section':st=='Rejected'?'rejected':'put on hold'}.`)})},
 
 lsec(){
@@ -679,6 +749,34 @@ lsec(){
   ${done?`<div class="tagline" style="color:#0a7a3b;border-color:#0a7a3b;background:#DDF4E6">✔ Cleared — zero balance. Principal and all accrued interest have been settled.</div>`
   :canPay?`<h3>Record payment</h3><div class="row"><div><label>Payment type</label><select id="pt"><option value="inst">Installment</option><option value="lump">Lump sum</option><option value="full">Clear full balance</option></select></div><div><label>Amount (UGX)</label><input id="pam" type="number" min="1" value="${inst||''}"></div><div><label>Date</label><input id="pdt" type="date" value="${today()}" min="${l.date}" max="${today()}"></div></div><button class="btn" id="pb">Record payment</button>`:'<p class="note">You do not have permission to record repayments.</p>'}
   <div id="dm" class="msg ${pm.err?'err':''}">${esc(pm.t||'')}</div><h3>Repayment history</h3>${tbl(['Date','Type','Principal paid','Interest paid','Balance after','By'],hist,[2,3,4])}</div>`;
+  if(isAdmin()){
+   const ids=['amt','rate','term','date'],lcat=Object.keys(CATS).includes(l.cat)?Object.keys(CATS):[l.cat,...Object.keys(CATS)];
+   const repRows=(l.reps||[]).map((x,j)=>({x,j})).sort((a,b)=>a.x.date<b.x.date?-1:a.x.date>b.x.date?1:a.j-b.j);
+   D.insertAdjacentHTML('beforeend',`<div class="card"><h3>Corrections — System Admin only</h3><p class="note">Use these to fix wrongful entries. Every correction needs a reason and is written to the activity log.</p><button class="btn" id="lcb">Correct loan details</button><button class="btn alt2" id="ldb" style="color:#D62828;border-color:#D62828">Delete this loan</button>${tbl(['Date','Type','Amount','By','',],repRows.map(o=>[o.x.date,esc(o.x.type||''),Math.round(o.x.amt).toLocaleString(),esc(o.x.ini||''),`<button class="btn alt2 sm" data-re="${o.j}">Edit</button> <button class="btn alt2 sm" style="color:#D62828;border-color:#D62828" data-rx="${o.j}">Delete</button>`]),[2])}</div>`);
+   const lsum=t=>fmt(t.amt)+' @ '+t.rate+'%/mo, '+t.term+' mo, from '+t.date;
+   $('#lcb').onclick=()=>askForm('Correct loan '+lref(l,sel),[
+    {k:'amt',label:'Principal (UGX)',type:'number',value:l.amt,attr:'min="1"'},{k:'rate',label:'Interest rate (% per month)',type:'number',value:l.rate,attr:'min="0.01" max="30" step="0.01"'},
+    {k:'term',label:'Term (months)',type:'number',value:l.term||0,attr:'min="0" max="120"'},{k:'date',label:'Date disbursed',type:'date',value:l.date,attr:'max="'+today()+'"'},
+    {k:'cat',label:'Category',type:'select',options:lcat.map(c=>[c,c]),value:l.cat},{k:'tel',label:'Telephone',value:l.tel||''},WHY],'Save correction',v=>{
+     const A=num(v.amt),RT=+num(v.rate).toFixed(2),T=Math.round(num(v.term));
+     if(A<=0)return 'Enter a positive principal.';if(RT<=0||RT>30)return 'Rate must be between 0.01 and 30 % per month.';if(T<0||T>120)return 'Term must be 0–120 months.';
+     if(!v.date||v.date>today())return 'Choose a valid disbursement date (not in the future).';
+     const first=(l.reps||[]).reduce((m,x)=>!m||x.date<m?x.date:m,'');if(first&&v.date>first)return 'The loan cannot start after its first repayment ('+first+'). Correct the repayment first.';
+     if(v.why.length<5)return 'Give a reason (at least 5 characters).';
+     const old={...l};Object.assign(l,{amt:A,rate:RT,term:T,date:v.date,cat:v.cat,tel:v.tel});
+     audit('Loan corrected',lref(l,sel)+' — '+who(l).name+': '+chg(old,l,['amt','rate','term','date','cat','tel'])+' · Reason: '+v.why);save();drawT();drawD()},
+     'Changing the amount, rate, term or date recalculates the balance from the start.');
+   $('#ldb').onclick=()=>askForm('Delete loan '+lref(l,sel),[WHY],'Delete loan',v=>{if(v.why.length<5)return 'Give a reason (at least 5 characters).';
+     const ref=lref(l,sel),nm=who(l).name;S.loans.splice(sel,1);sel=null;audit('Loan deleted',ref+' — '+nm+', '+lsum(l)+', '+(l.reps||[]).length+' repayment(s) · Reason: '+v.why);save();drawT();drawD()},
+     'This permanently removes the loan and all its repayments. If it came from a loan request, that request stays marked Approved.');
+   D.querySelectorAll('[data-re]').forEach(b=>b.onclick=()=>{const j=+b.dataset.re,x=l.reps[j];if(!x)return;askForm('Correct repayment of '+fmt(x.amt),[
+     {k:'date',label:'Date',type:'date',value:x.date,attr:'min="'+l.date+'" max="'+today()+'"'},{k:'amt',label:'Amount (UGX)',type:'number',value:x.amt,attr:'min="1"'},
+     {k:'type',label:'Type',type:'select',options:[...new Set([x.type,'Installment','Lump sum','Full settlement'])].map(t=>[t,t]),value:x.type},WHY],'Save correction',v=>{
+      const A=num(v.amt);if(!v.date||v.date<l.date||v.date>today())return 'Choose a date between the disbursement date and today.';if(A<=0)return 'Enter a positive amount.';if(v.why.length<5)return 'Give a reason (at least 5 characters).';
+      const old={...x};Object.assign(x,{date:v.date,amt:A,type:v.type});audit('Repayment corrected',lref(l,sel)+' — '+who(l).name+': '+chg(old,x,['date','amt','type'])+' · Reason: '+v.why);save();drawT();drawD()})});
+   D.querySelectorAll('[data-rx]').forEach(b=>b.onclick=()=>{const j=+b.dataset.rx,x=l.reps[j];if(!x)return;askForm('Delete repayment of '+fmt(x.amt),[WHY],'Delete repayment',v=>{if(v.why.length<5)return 'Give a reason (at least 5 characters).';
+      l.reps.splice(j,1);audit('Repayment deleted',lref(l,sel)+' — '+who(l).name+': UGX '+Math.round(x.amt).toLocaleString()+' dated '+x.date+' · Reason: '+v.why);save();drawT();drawD()},'This removes the repayment and recalculates the balance.')});
+  }
   if(!done&&canPay){const fill=()=>{const f=$('#pt').value=='full';$('#pam').readOnly=f;if(f)$('#pam').value=Math.ceil(bal(l,new Date($('#pdt').value||today())).b)};$('#pt').onchange=$('#pdt').onchange=fill;
    $('#pb').onclick=()=>{const t=$('#pt').value,d=$('#pdt').value;if(!d||d<l.date||d>today())return sd('Choose a valid date (not before disbursement, not in the future).',1);
     const last=(l.reps||[]).reduce((m,x)=>x.date>m?x.date:m,'');if(last&&d<last)return sd('Date cannot be earlier than the last recorded payment ('+last+').',1);
@@ -693,7 +791,8 @@ lsec(){
  $('#ex3').onclick=()=>{if(!window.jspdf)return say('PDF library could not load — check your internet connection.',1);const d=new jspdf.jsPDF({orientation:'landscape',unit:'pt',format:'a3'});d.setFontSize(14);d.text('Elite SACCO Mbarara — Loans ('+flt+') as at '+today(),40,36);
   d.autoTable({startY:50,head:[LH],body:lrows(list()).map(r=>r.map((x,i)=>typeof x=='number'&&[6,10,11].includes(i)?x.toLocaleString():String(x))),styles:{fontSize:7,cellPadding:3,halign:'left'},headStyles:{fillColor:[27,60,145]}});audit('Loans exported','Exported loans to PDF ('+flt+')');d.save(file()+'.pdf')};
  $('#tp').onclick=()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Account','Name','Telephone','Category','Term (months)','Principal','Rate (% per month)','Date Disbursed','Status','Balance','Date Cleared'],['ES-M 000001','Jane Doe','0772000000','Normal Loan',6,1000000,3,'2025-03-15','Active',650000,''],['','John Visitor (non-member)','0701000000','Special Loan',12,2000000,3.5,'2024-01-10','Cleared',0,'2025-01-10']]),'Loans');XLSX.writeFile(wb,'elite-sacco-loans-import-template.xlsx')};
- $('#lu').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const rows=await readLoanFile(f);const t=importRows(rows);audit('Loans imported',t+' File: '+f.name);R.lsec();say(t,/Imported 0 /.test(t))}catch(x){say('Import failed: '+x.message,1)}};
+ if(!isAdmin()){const lu=$('#lu');lu.previousElementSibling.style.display='none';lu.nextElementSibling.style.display='none';lu.style.display='none';$('#tp').style.display='none'}
+ $('#lu').onchange=async e=>{const f=e.target.files[0];if(!f||!isAdmin())return;try{const rows=await readLoanFile(f);const t=importRows(rows);audit('Loans imported',t+' File: '+f.name);R.lsec();say(t,/Imported 0 /.test(t))}catch(x){say('Import failed: '+x.message,1)}};
  drawT()}
 });
 /* ===================== REGULATORY RETURNS (Reports > Auditing) ===================== */
